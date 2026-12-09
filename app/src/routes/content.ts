@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { requirePermission } from '../auth/guard';
+import { requireAnyPermission, requirePermission } from '../auth/guard';
 import {
   PERM_CONTENT_CREATE,
   PERM_CONTENT_EDIT,
@@ -29,6 +29,16 @@ function fail(request: FastifyRequest, reply: FastifyReply, status: number, mess
 }
 
 const statusSchema = z.enum(["draft", "pending", "published", "offline"]);
+
+/** 「能读内容」的权限集合：任一命中即可查看内容列表与详情 */
+const CONTENT_READ_PERMISSIONS = [
+  PERM_CONTENT_CREATE,
+  PERM_CONTENT_EDIT,
+  PERM_CONTENT_SUBMIT,
+  PERM_CONTENT_REVIEW,
+  PERM_CONTENT_PUBLISH,
+  PERM_CONTENT_OFFLINE,
+];
 
 const listSchema = z.object({
   status: statusSchema.optional(),
@@ -85,7 +95,7 @@ export async function registerContentRoutes(app: FastifyInstance): Promise<void>
 
   // 后台：文章列表（可按状态过滤）
   app.get("/api/v1/admin/articles", async (request, reply) => {
-    const session = await requirePermission(request, reply, PERM_CONTENT_CREATE);
+    const session = await requireAnyPermission(request, reply, CONTENT_READ_PERMISSIONS);
     if (!session) return reply;
     const parsed = listSchema.safeParse(request.query);
     if (!parsed.success) {
@@ -103,7 +113,7 @@ export async function registerContentRoutes(app: FastifyInstance): Promise<void>
 
   // 后台：单篇详情（含审核日志）
   app.get("/api/v1/admin/articles/:id", async (request, reply) => {
-    const session = await requirePermission(request, reply, PERM_CONTENT_CREATE);
+    const session = await requireAnyPermission(request, reply, CONTENT_READ_PERMISSIONS);
     if (!session) return reply;
     const id = Number((request.params as { id: string }).id);
     if (!Number.isInteger(id) || id <= 0) return fail(request, reply, 400, "id 必须是正整数");
@@ -229,7 +239,7 @@ export async function registerContentRoutes(app: FastifyInstance): Promise<void>
 
   // 栏目字典
   app.get("/api/v1/admin/categories", async (request, reply) => {
-    const session = await requirePermission(request, reply, PERM_CONTENT_CREATE);
+    const session = await requireAnyPermission(request, reply, CONTENT_READ_PERMISSIONS);
     if (!session) return reply;
     const items = await listCategories();
     return reply.send(envelope(request, { items }));

@@ -22,6 +22,7 @@ import { renderView } from '../views';
 import type { SessionData } from '../auth/session';
 import {
   adminCommon,
+  canViewContent,
   errorPage,
   requireAdminSession,
   sendHtml,
@@ -60,7 +61,7 @@ export function registerArticleAdmin(app: FastifyInstance): void {
   app.get("/admin/articles", async (request, reply) => {
     const session = await requireAdminSession(request, reply);
     if (!session) return reply;
-    if (!session.user.permissions.includes(PERM_CONTENT_CREATE)) {
+    if (!canViewContent(session)) {
       return errorPage(reply, 403, "无权限", "当前账号没有内容管理权限。");
     }
     const q = request.query as { status?: string; page?: string };
@@ -115,8 +116,9 @@ export function registerArticleAdmin(app: FastifyInstance): void {
   app.get("/admin/articles/:id", async (request, reply) => {
     const session = await requireAdminSession(request, reply);
     if (!session) return reply;
-    if (!session.user.permissions.includes(PERM_CONTENT_EDIT)) {
-      return errorPage(reply, 403, "无权限", "当前账号没有内容编辑权限。");
+    // 审核员需要能打开待审内容才能审核，因此这里放行任一内容类权限
+    if (!canViewContent(session)) {
+      return errorPage(reply, 403, "无权限", "当前账号没有内容查看权限。");
     }
     const id = Number((request.params as { id: string }).id);
     if (!Number.isInteger(id) || id <= 0) {

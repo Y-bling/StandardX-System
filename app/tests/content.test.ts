@@ -214,6 +214,50 @@ describe('阶段 3 内容与审核', () => {
     await pool.query('DELETE FROM users WHERE id = $1', [userId]);
   });
 
+  it('审核员角色（无 content:create）也能进入内容列表与待审队列', async () => {
+    if (!ready || !built) return;
+    const { pool } = await import('../src/db/pool');
+    const { hashPassword } = await import('../src/auth/password');
+    const { createUser, setUserRoles } = await import('../src/auth/rbac');
+    const username = 'test_reviewer_' + Date.now();
+    const hash = await hashPassword('Test123456');
+    const userId = await createUser(username, hash, null);
+    // reviewer 角色只有 review / publish / offline / edit，没有 create
+    await setUserRoles(userId, ['reviewer']);
+
+    const login = await built.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username, password: 'Test123456' },
+    });
+    const cookie = String(login.headers['set-cookie']).split(';')[0];
+
+    const list = await built.app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/articles',
+      headers: { cookie },
+    });
+    expect(list.statusCode).toBe(200);
+
+    const queue = await built.app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/review-queue',
+      headers: { cookie },
+    });
+    expect(queue.statusCode).toBe(200);
+
+    // 后台页面也要能进
+    const page = await built.app.inject({
+      method: 'GET',
+      url: '/admin/articles',
+      headers: { cookie },
+    });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain('内容管理');
+
+    await pool.query('DELETE FROM users WHERE id = $1', [userId]);
+  });
+
   it('管理员不能移除自己的超级管理员角色', async () => {
     if (!ready || !built) return;
     const res = await built.app.inject({

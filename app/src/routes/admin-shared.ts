@@ -6,7 +6,15 @@ import {
   sessionIdOf,
   type SessionData,
 } from '../auth/session';
-import { PERM_CONTENT_CREATE, PERM_USER_MANAGE } from '../auth/rbac';
+import {
+  PERM_CONTENT_CREATE,
+  PERM_CONTENT_EDIT,
+  PERM_CONTENT_OFFLINE,
+  PERM_CONTENT_PUBLISH,
+  PERM_CONTENT_REVIEW,
+  PERM_CONTENT_SUBMIT,
+  PERM_USER_MANAGE,
+} from '../auth/rbac';
 import { config } from '../config';
 import { renderView } from '../views';
 
@@ -55,6 +63,23 @@ export async function requireAdminSession(
   return session;
 }
 
+/**
+ * 能否查看内容管理。
+ * 注意：审核员角色只有 content:review / content:publish / content:offline / content:edit，
+ * 没有 content:create；若只用 create 判断，审核员会进不了内容列表，也就够不到待审核队列。
+ * 因此「能读内容」取任一内容类权限。
+ */
+export function canViewContent(session: SessionData): boolean {
+  return [
+    PERM_CONTENT_CREATE,
+    PERM_CONTENT_EDIT,
+    PERM_CONTENT_SUBMIT,
+    PERM_CONTENT_REVIEW,
+    PERM_CONTENT_PUBLISH,
+    PERM_CONTENT_OFFLINE,
+  ].some((p) => session.user.permissions.includes(p));
+}
+
 export function adminCommon(session: SessionData, title: string, heading: string) {
   return {
     title,
@@ -63,7 +88,7 @@ export function adminCommon(session: SessionData, title: string, heading: string
     csrf: session.csrf,
     assetVersion: config.APP_VERSION,
     roleLabel,
-    canReadContent: session.user.permissions.includes(PERM_CONTENT_CREATE),
+    canReadContent: canViewContent(session),
     canManageUsers: session.user.permissions.includes(PERM_USER_MANAGE),
   };
 }

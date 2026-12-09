@@ -109,6 +109,7 @@
 - [x] 四个角色：super_admin 全部 / reviewer 审核发布 / editor 撰写提交 / viewer 只读
 - [x] 注册用户默认只有 **viewer** 角色，需管理员在后台提权
 - [x] 后台页面与 API 都按权限拦截：无权限返回 403（实测 viewer 访问 `/admin/users`、`/admin/articles`、`/admin/articles/1` 均 403）
+- [x] **「能读内容」取任一内容类权限**：`reviewer` 角色只有 review / publish / offline / edit，没有 `content:create`；若只判 create，审核员能调审核 API 却进不了内容列表与待审队列。已加 `canViewContent()` 与 `requireAnyPermission()`
 - [x] 防呆：管理员不能移除自己的超级管理员角色、不能停用自己的账号
 
 **D. 内容发布与审核工作流**
@@ -144,7 +145,7 @@
 
 **H. 测试与验证**
 
-- [x] 容器内 `npm run typecheck` 通过；`npm test` **107 项全部通过**（新增 26 项：`auth.test.ts` 11 项、`content.test.ts` 10 项、空检索提示 1 项、筛选区折叠等阶段 2 补充 4 项）
+- [x] 容器内 `npm run typecheck` 通过；`npm test` **108 项全部通过**（新增 27 项：`auth.test.ts` 11 项、`content.test.ts` 11 项、空检索提示 1 项、筛选区折叠等阶段 2 补充 4 项）
 - [x] 生产镜像 `docker build --target runtime` 通过；实际启动容器验证 `/healthz` 200（env=production, version=0.2.1）、登录页 200、`dist/auth/*` 与 `views/admin/*` 均已 COPY、`node dist/auth/bootstrap.js` 可创建超级管理员
 - [x] 浏览器实测：登录 → 概览 → 新建内容（中文标题正常）→ 内容列表 → 用户管理，渲染正常、控制台 **0 条 warn/error**
 - [x] 新增 ADR：**ADR-031**（会话存 Redis + scrypt 密码）、**ADR-032**（密码找回 = 管理员重置）、**ADR-033**（内容审核状态机）、**ADR-034**（后台用原生表单不用前端框架）、**ADR-035**（空检索前端拦截 / 服务端保留浏览入口）
@@ -221,7 +222,7 @@
 | `app/views/` | EJS 模板（partials / index / search / regulations / detail / error） |
 | `app/public/static/app.css` | 站点样式（改动须同时提升 `APP_VERSION`） |
 | `app/migrations/` | `001_standards.sql` / `002_core.sql` / `003_search_bigrams.sql` / **`004_stage3.sql`** |
-| `app/tests/` | normalize / import-counts / present / repo-db / pages / **auth** / **content**（共 107 项） |
+| `app/tests/` | normalize / import-counts / present / repo-db / pages / **auth** / **content**（共 108 项） |
 | `app/public/static/app.js` | 轻量脚本：空检索拦截（ADR-035） |
 | `scripts/dedup_standards.py` | Excel 离线复核工具（**不是导入路径**） |
 | `data/规范标准汇总总表_原始.xlsx` | 原始数据源（只读，容器内挂载为 `/data`） |

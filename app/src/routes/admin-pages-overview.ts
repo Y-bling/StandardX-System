@@ -4,6 +4,7 @@ import { listArticles, listCategories } from '../repositories/articles';
 import { renderView } from '../views';
 import {
   adminCommon,
+  canViewContent,
   requireAdminSession,
   sendHtml,
   statusLabel,
@@ -14,7 +15,7 @@ export function registerAdminOverview(app: FastifyInstance): void {
     const session = await requireAdminSession(request, reply);
     if (!session) return reply;
 
-    const canReadContent = session.user.permissions.includes(PERM_CONTENT_CREATE);
+    const canReadContent = canViewContent(session);
     const canReview = session.user.permissions.includes(PERM_CONTENT_REVIEW);
     const canManageUsers = session.user.permissions.includes(PERM_USER_MANAGE);
 
