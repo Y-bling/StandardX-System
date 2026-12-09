@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "created_at": "",
+  "created_by": "",
+  "project": "StandardX",
+  "current_phase": {
+    "id": "",
+    "name": "",
+    "status": ""
+  },
+  "objective": "",
+  "completed": [],
+  "in_progress": [],
+  "blockers": [],
+  "next_actions": [],
+  "inputs": {
+    "files": [],
+    "commands": [],
+    "external_facts": []
+  },
+  "outputs": {
+    "files": [],
+    "database_changes": [],
+    "notes": ""
+  },
+  "acceptance_criteria": [],
+  "must_not_do": [],
+  "reference_docs": [],
+  "open_questions": []
+}
