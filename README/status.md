@@ -1,7 +1,7 @@
 # 全局进度看板
 
 > 每次会话结束前必须更新本文件。缺失更新即视为该会话未完成。
-> 最后更新：2026-12-09 19:44 (GMT+8) ｜ 更新者：MCode (mavis)
+> 最后更新：2026-12-09 19:47 (GMT+8) ｜ 更新者：MCode (mavis)
 
 ---
 
@@ -55,6 +55,8 @@
 - [x] 容器内 `npm run import:standards` 成功（batchId 2，耗时 4,230 ms）
 - [x] `http://127.0.0.1:8080/healthz` 返回 200 `{"status":"ok","checks":{"postgres":"ok","redis":"ok"}}`
 - [x] 内存实测：nginx 18.47MiB/128MiB、app 95.95MiB/768MiB、postgres 157.4MiB/1.172GiB、redis 6.48MiB/192MiB
+- [x] **收尾复核（本次会话重跑）**：容器内 `npm run typecheck` 通过、`npm test` **33 项全通过**、`/healthz` 200、4 容器 healthy
+- [x] **冲突组溯源核验**：7 组共 19 行原始行全部在 `standard_source_rows`，各组原始状态（如 `已废止` / `现行`、`即将实施` / `现行`）完整保留
 
 ### 阶段 1 数据口径（容器内复核，2026-12-09）
 
@@ -97,6 +99,7 @@
 | 7 | **导入为全量重载**：目前 TRUNCATE + 全量重载，已加护栏（`articles` / `article_standard_links` / `standard_change_events` 任一非空即拒绝） | 阶段 3 有内容后不能重导；增量导入留待阶段 3 | 阶段 3 |
 | 8 | 77 组排版差异合并、52 行标准号缺失、26 行状态"未知"待人工确认 | 不阻塞 | 用户 |
 | 9 | 脏机构值"能源"（43 条）需人工归类 | 不阻塞；机构筛选会多一个无意义维度 | 用户 |
+| 10 | **依赖安全告警**：`npm audit --omit=dev` 报 2 条 high —— `xlsx@0.18.5`（原型污染 + ReDoS，**npm 无补丁**）、`zod@3.x`（超大集合校验可耗尽内存，需升 `zod@4.6.7`，**破坏性升级**） | 当前**不可利用**：`xlsx` 只解析管理员放进 `data/` 的可信文件；`zod` 只校验启动环境变量（schema 无集合类型）。但用户上传 Excel 之前必须换掉解析器 | 用户（是否升 zod 4） |
 
 ---
 
@@ -145,3 +148,4 @@ ADR-001 单体架构 ｜ ADR-002 PostgreSQL 一库多用 ｜ ADR-003 CDN 必选 
 - 一次性容器：`docker compose run --rm --no-deps app node scripts/probe-xlsx.cjs`
 - 数据库查询：`docker compose exec -T postgres psql -U standardx -d standardx -c "..."`
 - 本机无 LibreOffice、无 pandas（仅 openpyxl 3.1.5）、Python 3.12.10
+- `.gitattributes` 已跟踪（`* text=auto eol=lf` + 二进制后缀），Windows 提交到 Ubuntu 不会因换行符出问题
