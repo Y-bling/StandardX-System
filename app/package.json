@@ -16,6 +16,7 @@
     "import:standards": "tsx src/import/cli.ts"
   },
   "dependencies": {
+    "ejs": "^7.0.2",
     "fastify": "^5.2.0",
     "ioredis": "^5.4.2",
     "pg": "^8.13.3",

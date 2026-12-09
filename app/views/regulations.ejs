@@ -1,0 +1,40 @@
+<%- include('partials/head') %>
+<section class="panel">
+  <h1 class="page-title">法规文件</h1>
+  <p class="lead">法律、行政法规、部门规章、规范性文件与公示公告，独立于技术标准检索。</p>
+  <form class="search-form" action="<%= base %>" method="get">
+    <input type="search" name="q" value="<%= query.q || '' %>" placeholder="名称或文号" autocomplete="off">
+    <button type="submit">检索</button>
+  </form>
+  <p class="summary">
+    共 <strong><%= result.total %></strong> 条<% if (query.q) { %> · 关键词「<%= query.q %>」<% } %><% if (query.domain) { %> · 类别「<%= query.domain %>」<% } %>
+    <a class="clear" href="<%= base %>">清除全部</a>
+  </p>
+</section>
+
+<div class="layout">
+  <aside class="side">
+    <h3>文件类别</h3>
+    <ul class="facet">
+      <li><a class="<%= query.domain ? '' : 'on' %>" href="<%= buildUrl(base, params, { domain: null, page: 1 }) %>">全部</a></li>
+      <% site.regulationDomains.forEach(function (d) { %>
+      <li><a class="<%= query.domain === d.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { domain: d.name, page: 1 }) %>"><%= d.name %><span><%= d.count %></span></a></li>
+      <% }); %>
+    </ul>
+
+    <h3>状态</h3>
+    <ul class="facet">
+      <li><a class="<%= query.status ? '' : 'on' %>" href="<%= buildUrl(base, params, { status: null, page: 1 }) %>">全部</a></li>
+      <% const STATUSES = ['现行', '已废止', '即将实施', '已修订', '仅公示', '未知', '待确认']; %>
+      <% for (const st of STATUSES) { const n = result.statusCounts[st] || 0; if (n === 0 && query.status !== st) continue; %>
+      <li><a class="<%= query.status === st ? 'on' : '' %>" href="<%= buildUrl(base, params, { status: st, page: 1 }) %>"><%= st %><span><%= n %></span></a></li>
+      <% } %>
+    </ul>
+  </aside>
+
+  <div class="main">
+    <%- include('partials/result-list') %>
+    <%- include('partials/pager') %>
+  </div>
+</div>
+<%- include('partials/foot') %>

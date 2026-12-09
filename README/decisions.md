@@ -240,6 +240,50 @@
 
 ---
 
+## ADR-022 前端采用 Fastify 服务端渲染 + EJS，不引入 Nuxt / Next.js
+
+- **背景**：`docs/架构设计-v1.md` §5 把前端首选定为 Nuxt 3 / Next.js（SSR + ISR），但 ADR-001 把容器锁死在四个（nginx / app / postgres / redis，硬上限合计约 2.4GB）。Nuxt / Next 的 SSR 运行时是独立进程，等于第五个容器。
+- **决策**：阶段 2 的页面由 **Fastify 进程内服务端渲染**，模板用 `ejs`（零运行时依赖）；静态样式由 nginx 直出。不引入独立前端框架与构建链。
+- **理由**：
+  - 四容器约束是硬约束（ADR-001），不能为前端破例；
+  - 页面 HTML 仍由服务端产出，SEO 与 CDN 缓存（ADR-003）都不受影响；
+  - 无构建步骤、无额外进程，实测首页 9ms、检索 25ms、详情 13ms。
+- **被否方案**：
+  - ~~Nuxt 3 / Next.js SSR 作为第五个容器~~ —— 破坏 ADR-001 的内存预算
+  - ~~Nuxt 3 SSG 预渲染 2.3 万个详情页~~ —— 每次数据更新都要重新生成全部页面，且检索仍需 API
+  - ~~Vue 3 + Vite 纯 SPA~~ —— 规范详情页没有服务端 HTML，SEO 基本失效
+- **约束**：模板放在 `app/views/`（开发态 bind mount、生产镜像 COPY），路径由 `VIEWS_DIR` 配置；模板只做展示，不写业务逻辑。
+- **影响**：**代价是没有组件化框架，将来若要换成 Nuxt / Next，前端要重写**；后端 API（`/api/v1/*`）与数据层不受影响，因为架构是 API 优先的。若日后日活上来、页面形态复杂化，可再评估引入前端框架，届时先修订本条。
+
+## ADR-023 检索先用 pg_trgm + 名称子串匹配，中文分词延后
+
+- **背景**：`search_tsv` 当前用 `to_tsvector('simple', ...)`，对中文几乎没有分词能力。架构文档 §5 的首选是 zhparser / pg_jieba，但两者都需要自定义 postgres 镜像（源码编译 SCWS / jieba）。
+- **决策**：阶段 2 的检索用**已具备的能力**实现，不改 postgres 镜像：
+  - 标准号：精确 / 前缀 / 子串三级匹配（复用导入管线的 `normCode` 归一化）；
+  - 名称：`name_norm` 子串匹配 + `pg_trgm` 相似度；
+  - 多关键词按空白拆分，AND 语义，最多 5 个；
+  - 排序：标准号精确 100 > 前缀 80 > 子串 60 > 名称子串 40 > 名称相似度；同级按实施日期倒序。
+- **理由**：标准名称是短文本且关键词集中，子串匹配 + trigram 的实际效果已经够用；实测 `EXPLAIN ANALYZE` 命中 `idx_standards_name_trgm` / `idx_standards_code_trgm`，执行 2.3ms（筛选 0.95ms）。先让站点跑起来，分词质量留作独立优化项。
+- **被否方案**：
+  - ~~现在就自定义 postgres 镜像装 zhparser~~ —— 需要源码编译与镜像维护，且本地与服务器都要换镜像；本阶段收益不明显
+  - ~~继续用 `to_tsvector('simple')` 做主检索~~ —— 中文下等于只能整词匹配，检索体验不可用
+- **约束**：检索逻辑集中在 `app/src/repositories/standards.ts` 的 `searchStandards`，接入分词时只改这一处的 WHERE / ORDER BY；**不得**把分词逻辑散到模板或路由里。
+- **影响**：中文分词仍是未完成项（status.md 阻塞点）。当出现"名称里是同义词 / 简称，搜不到"这类真实反馈时，再评估 zhparser 自定义镜像。
+
+## ADR-024 静态资源由 nginx 直出，文件名固定但带版本参数
+
+- **背景**：ADR-003 要求静态资源必须走 CDN 长缓存。但 `/static/app.css` 是固定文件名，一旦设成 1 年 immutable，样式改动后用户永远拿不到新版。
+- **决策**：静态文件放在 `app/public/`，由 **nginx 直接 `alias` 输出**（不经过 app 进程），响应头 `Cache-Control: public, immutable` + `expires 1y`；页面引用时带版本参数 `/static/app.css?v=<APP_VERSION>`，版本号来自配置项 `APP_VERSION`。
+- **理由**：文件名带 hash 需要构建步骤，与 ADR-022 的"无构建链"冲突；版本参数同样能让 URL 变化从而刷新缓存，改动样式时只需改 `APP_VERSION`。nginx 直出避免静态请求占用 Node 进程的 CPU 与连接。
+- **被否方案**：
+  - ~~固定文件名 + 长缓存~~ —— 样式更新无法触达用户（已实测发现）
+  - ~~由 app 进程提供静态文件~~ —— 浪费应用进程资源，且与"静态资源走 CDN / nginx"的分层相悖
+  - ~~文件名带内容 hash~~ —— 需要构建步骤
+- **约束**：**每次改动 `app/public/` 下的文件必须同时提升 `APP_VERSION`**，否则已缓存的用户看不到更新；页面 HTML 本身用 `s-maxage`（首页与详情 300s、列表 60s），错误页 `no-store`。
+- **影响**：本地与服务器共用同一份 nginx 配置；CDN 侧只需按 URL 缓存，无需额外规则。
+
+---
+
 ## ADR 模板（复制此段追加到文末）
 
 ```markdown

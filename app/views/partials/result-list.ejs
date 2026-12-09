@@ -1,0 +1,19 @@
+<% if (result.items.length === 0) { %>
+<p class="empty">没有匹配的记录。试试减少关键词，或清除筛选条件。</p>
+<% } else { %>
+<ul class="results">
+  <% result.items.forEach(function (it) { %>
+  <li class="result">
+    <h2><a href="/standards/<%= it.id %>"><%= it.code || '（无标准号）' %>　<%= it.name %></a></h2>
+    <p class="meta">
+      <span class="badge <%= statusClass(it.status) %>"><%= it.status %></span>
+      <% if (it.conflictPending) { %><span class="badge st-pending">来源状态冲突</span><% } %>
+      <% if (it.domain) { %><span class="tag"><%= it.domain %></span><% } %>
+      <% if (it.category) { %><span class="tag"><%= it.category %></span><% } %>
+      <% if (it.implementDate) { %><span class="date">实施 <%= it.implementDate %></span><% } %>
+      <% if (it.issuingBodyRaw) { %><span class="date"><%= it.issuingBodyRaw %></span><% } %>
+    </p>
+  </li>
+  <% }); %>
+</ul>
+<% } %>

@@ -28,6 +28,8 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package.json ./package.json
 COPY migrations ./migrations
+# EJS 模板目录：VIEWS_DIR 默认 /app/views，缺失会导致所有页面 500（ADR-022）
+COPY views ./views
 USER node
 EXPOSE 3000
 CMD ["node", "dist/index.js"]

@@ -1,0 +1,9 @@
+<% if (totalPages > 1) { %>
+<nav class="pager">
+  <% if (query.page > 1) { %><a href="<%= buildUrl(base, params, { page: query.page - 1 }) %>">上一页</a><% } %>
+  <% for (const p of pages) { %>
+    <% if (p === query.page) { %><span class="on"><%= p %></span><% } else { %><a href="<%= buildUrl(base, params, { page: p }) %>"><%= p %></a><% } %>
+  <% } %>
+  <% if (query.page < totalPages) { %><a href="<%= buildUrl(base, params, { page: query.page + 1 }) %>">下一页</a><% } %>
+</nav>
+<% } %>

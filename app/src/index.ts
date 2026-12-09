@@ -2,6 +2,8 @@ import Fastify from 'fastify';
 import Redis from 'ioredis';
 import { config } from './config';
 import { pool } from './db/pool';
+import { registerApiRoutes } from './routes/api';
+import { registerPageRoutes } from './routes/pages';
 
 const app = Fastify({
   logger: { level: config.LOG_LEVEL },
@@ -67,6 +69,8 @@ process.on('SIGINT', () => void shutdown('SIGINT'));
 
 const start = async (): Promise<void> => {
   try {
+    await registerApiRoutes(app);
+    await registerPageRoutes(app);
     await app.listen({ port: config.PORT, host: '0.0.0.0' });
   } catch (err) {
     app.log.error({ err }, '[app] 启动失败');

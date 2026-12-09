@@ -1,0 +1,61 @@
+<%- include('partials/head') %>
+<section class="panel">
+  <form class="search-form" action="<%= base %>" method="get">
+    <input type="search" name="q" value="<%= query.q || '' %>" placeholder="标准号或名称" autocomplete="off">
+    <button type="submit">检索</button>
+  </form>
+  <p class="summary">
+    共 <strong><%= result.total %></strong> 条<% if (query.q) { %> · 关键词「<%= query.q %>」<% } %><% if (query.status) { %> · 状态「<%= query.status %>」<% } %><% if (query.domain) { %> · 领域「<%= query.domain %>」<% } %><% if (query.category) { %> · 类别「<%= query.category %>」<% } %><% if (query.body) { %> · 已按机构筛选<% } %>
+    <a class="clear" href="<%= base %>">清除全部</a>
+  </p>
+</section>
+
+<div class="layout">
+  <aside class="side">
+    <h3>状态</h3>
+    <ul class="facet">
+      <li><a class="<%= query.status ? '' : 'on' %>" href="<%= buildUrl(base, params, { status: null, page: 1 }) %>">全部</a></li>
+      <% const STATUSES = ['现行', '已废止', '即将实施', '已修订', '仅公示', '未知', '待确认']; %>
+      <% for (const st of STATUSES) { const n = result.statusCounts[st] || 0; if (n === 0 && query.status !== st) continue; %>
+      <li><a class="<%= query.status === st ? 'on' : '' %>" href="<%= buildUrl(base, params, { status: st, page: 1 }) %>"><%= st %><span><%= n %></span></a></li>
+      <% } %>
+    </ul>
+
+    <h3>专业领域</h3>
+    <ul class="facet">
+      <li><a class="<%= query.domain ? '' : 'on' %>" href="<%= buildUrl(base, params, { domain: null, page: 1 }) %>">全部</a></li>
+      <% site.domains.slice(0, 16).forEach(function (d) { %>
+      <li><a class="<%= query.domain === d.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { domain: d.name, page: 1 }) %>"><%= d.name %><span><%= d.count %></span></a></li>
+      <% }); %>
+    </ul>
+
+    <h3>标准类别</h3>
+    <ul class="facet">
+      <li><a class="<%= query.category ? '' : 'on' %>" href="<%= buildUrl(base, params, { category: null, page: 1 }) %>">全部</a></li>
+      <% site.categories.slice(0, 16).forEach(function (c) { %>
+      <li><a class="<%= query.category === c.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { category: c.name, page: 1 }) %>"><%= c.name %><span><%= c.count %></span></a></li>
+      <% }); %>
+    </ul>
+
+    <h3>发布机构</h3>
+    <form class="body-form" action="<%= base %>" method="get">
+      <% if (query.q) { %><input type="hidden" name="q" value="<%= query.q %>"><% } %>
+      <% if (query.status) { %><input type="hidden" name="status" value="<%= query.status %>"><% } %>
+      <% if (query.domain) { %><input type="hidden" name="domain" value="<%= query.domain %>"><% } %>
+      <% if (query.category) { %><input type="hidden" name="category" value="<%= query.category %>"><% } %>
+      <select name="body">
+        <option value="">全部机构</option>
+        <% site.bodies.forEach(function (b) { %>
+        <option value="<%= b.id %>" <%= query.body === b.id ? 'selected' : '' %>><%= b.name %>（<%= b.count %>）</option>
+        <% }); %>
+      </select>
+      <button type="submit">筛选</button>
+    </form>
+  </aside>
+
+  <div class="main">
+    <%- include('partials/result-list') %>
+    <%- include('partials/pager') %>
+  </div>
+</div>
+<%- include('partials/foot') %>

@@ -1,0 +1,46 @@
+<%- include('partials/head') %>
+<section class="hero">
+  <h1>规范标准查询</h1>
+  <p class="lead">查一条规范是否现行、什么时候实施、被谁替代。</p>
+  <form class="search-form big" action="/search" method="get">
+    <input type="search" name="q" placeholder="输入标准号或名称，例如 GB 50790-2013、火力发电厂" autocomplete="off" autofocus>
+    <button type="submit">检索</button>
+  </form>
+  <p class="hint">标准号与名称可混合检索，多个关键词用空格分隔。</p>
+</section>
+
+<section class="stats">
+  <a class="stat" href="/search"><span class="num"><%= site.counts.standards %></span><span class="label">规范标准</span></a>
+  <a class="stat" href="/search?status=%E7%8E%B0%E8%A1%8C"><span class="num"><%= site.counts.current %></span><span class="label">现行</span></a>
+  <a class="stat" href="/search?status=%E5%B7%B2%E5%BA%9F%E6%AD%A2"><span class="num"><%= site.counts.abolished %></span><span class="label">已废止</span></a>
+  <a class="stat" href="/search?status=%E5%8D%B3%E5%B0%86%E5%AE%9E%E6%96%BD"><span class="num"><%= site.counts.upcoming %></span><span class="label">即将实施</span></a>
+  <a class="stat" href="/regulations"><span class="num"><%= site.counts.regulations %></span><span class="label">法规文件</span></a>
+</section>
+
+<section class="panel">
+  <h2>按专业领域</h2>
+  <ul class="chips">
+    <% site.domains.slice(0, 18).forEach(function (d) { %>
+      <li><a href="/search?domain=<%= encodeURIComponent(d.name) %>"><%= d.name %><span><%= d.count %></span></a></li>
+    <% }); %>
+  </ul>
+</section>
+
+<section class="panel">
+  <h2>按发布机构</h2>
+  <ul class="chips">
+    <% site.bodies.slice(0, 12).forEach(function (b) { %>
+      <li><a href="/search?body=<%= b.id %>"><%= b.name %><span><%= b.count %></span></a></li>
+    <% }); %>
+  </ul>
+</section>
+
+<section class="panel note">
+  <h2>使用说明</h2>
+  <ul class="plain">
+    <li>状态为「待确认」的记录，表示同一标准在不同来源批次中状态不一致。系统不做自动裁决，详情页会列出各来源的原始状态。</li>
+    <li>替代关系中标注「源数据未收录」的条目，表示被引用的旧标准不在当前数据源中。</li>
+    <li>本站不提供标准全文下载，只提供编号、名称、状态、日期与替代关系等元信息。</li>
+  </ul>
+</section>
+<%- include('partials/foot') %>

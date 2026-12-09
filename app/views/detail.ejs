@@ -1,0 +1,131 @@
+<%- include('partials/head') %>
+<nav class="crumb"><a href="/">首页</a><span>/</span><a href="/search">规范查询</a><span>/</span><span class="cur"><%= detail.code || '（无标准号）' %></span></nav>
+
+<article class="detail">
+  <header class="detail-head">
+    <p class="code"><%= detail.code || '（无标准号）' %></p>
+    <h1><%= detail.name %></h1>
+    <p class="meta">
+      <span class="badge <%= statusClass(detail.status) %>"><%= detail.status %></span>
+      <% if (detail.conflictPending) { %><span class="badge st-pending">来源状态冲突</span><% } %>
+      <% if (detail.domain) { %><span class="tag"><%= detail.domain %></span><% } %>
+      <% if (detail.category) { %><span class="tag"><%= detail.category %></span><% } %>
+    </p>
+  </header>
+
+  <% if (detail.conflictPending) { %>
+  <section class="panel warn">
+    <h2>状态待确认</h2>
+    <p>这条规范在不同来源批次中的状态不一致，系统不做自动裁决。原始记录共 <strong><%= detail.sourceRows.length %></strong> 行，涉及状态：<strong><%= distinctStatuses.join('、') %></strong>。请以官方发布为准。</p>
+  </section>
+  <% } %>
+
+  <section class="panel">
+    <h2>基本信息</h2>
+    <table class="kv">
+      <tbody>
+        <tr><th>标准号</th><td><%= detail.code || '—' %></td></tr>
+        <tr><th>标准名称</th><td><%= detail.name %></td></tr>
+        <tr><th>状态</th><td><%= detail.status %><% if (detail.statusRaw && detail.statusRaw !== detail.status) { %>（原始值：<%= detail.statusRaw %>）<% } %></td></tr>
+        <tr><th>标准类别</th><td><%= detail.category || '—' %></td></tr>
+        <tr><th>专业领域</th><td><%= detail.domain || '—' %></td></tr>
+        <tr><th>发布日期</th><td><%= detail.publishDate || '—' %></td></tr>
+        <tr><th>实施日期</th><td><%= detail.implementDate || '—' %></td></tr>
+        <tr><th>废止日期</th><td><%= detail.abolishDate || '—' %></td></tr>
+        <tr><th>发布机构</th><td><% if (detail.issuingBodies.length) { %><%= detail.issuingBodies.map(function (b) { return b.province ? b.name + '（' + b.province + '）' : b.name; }).join('、') %><% } else { %><%= detail.issuingBodyRaw || '—' %><% } %></td></tr>
+        <tr><th>来源行数</th><td><%= detail.sourceRows.length %> 行（见下方来源明细）</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>替代关系</h2>
+    <div class="rel-grid">
+      <div class="rel-col">
+        <h3>本标准替代（<%= replaces.length %>）</h3>
+        <% if (replaces.length === 0) { %>
+        <p class="empty">无</p>
+        <% } else { %>
+        <ul class="rel">
+          <% replaces.forEach(function (r) { %>
+          <li>
+            <% if (r.unresolved) { %>
+              <span class="code-text"><%= r.otherCode %></span>
+              <span class="badge st-muted">源数据未收录</span>
+            <% } else { %>
+              <a class="code-link" href="/standards/<%= r.otherId %>"><%= r.otherCode %></a>
+              <span class="rel-name"><%= r.otherName %></span>
+              <span class="badge <%= statusClass(r.otherStatus || '') %>"><%= r.otherStatus || '未知' %></span>
+            <% } %>
+            <% if (r.detail) { %><span class="rel-detail"><%= r.detail %></span><% } %>
+          </li>
+          <% }); %>
+        </ul>
+        <% } %>
+      </div>
+
+      <div class="rel-col">
+        <h3>本标准被替代（<%= replacedBy.length %>）</h3>
+        <% if (replacedBy.length === 0) { %>
+        <p class="empty">无</p>
+        <% } else { %>
+        <ul class="rel">
+          <% replacedBy.forEach(function (r) { %>
+          <li>
+            <% if (r.unresolved) { %>
+              <span class="code-text"><%= r.otherCode %></span>
+              <span class="badge st-muted">源数据未收录</span>
+            <% } else { %>
+              <a class="code-link" href="/standards/<%= r.otherId %>"><%= r.otherCode %></a>
+              <span class="rel-name"><%= r.otherName %></span>
+              <span class="badge <%= statusClass(r.otherStatus || '') %>"><%= r.otherStatus || '未知' %></span>
+            <% } %>
+            <% if (r.detail) { %><span class="rel-detail"><%= r.detail %></span><% } %>
+          </li>
+          <% }); %>
+        </ul>
+        <% } %>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>来源明细（<%= detail.sourceRows.length %> 行）</h2>
+    <p class="hint">被合并的重复行与状态冲突的每一行都原样保留，这里列出全部原始记录。</p>
+    <div class="table-scroll">
+      <table class="grid">
+        <thead>
+          <tr><th>#</th><th>状态</th><th>标准号</th><th>名称</th><th>类别</th><th>领域</th><th>发布</th><th>实施</th><th>废止</th><th>机构</th></tr>
+        </thead>
+        <tbody>
+          <% detail.sourceRows.forEach(function (r, i) { %>
+          <tr>
+            <td><%= i + 1 %></td>
+            <td><%= r.statusRaw || '—' %></td>
+            <td><%= r.codeRaw || '—' %></td>
+            <td class="name-cell"><%= r.nameRaw || '—' %></td>
+            <td><%= r.categoryRaw || '—' %></td>
+            <td><%= r.domainRaw || '—' %></td>
+            <td><%= r.publishDateRaw || '—' %></td>
+            <td><%= r.implementDateRaw || '—' %></td>
+            <td><%= r.abolishDateRaw || '—' %></td>
+            <td><%= r.issuingBodyRaw || '—' %></td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <% if (detail.changeEvents.length) { %>
+  <section class="panel">
+    <h2>变更历史</h2>
+    <ul class="events">
+      <% detail.changeEvents.forEach(function (ev) { %>
+      <li><span class="date"><%= ev.createdAt %></span><span class="field"><%= ev.field %></span><span class="change"><%= ev.oldValue || '—' %> → <%= ev.newValue || '—' %></span><span class="muted">（<%= ev.source %>）</span></li>
+      <% }); %>
+    </ul>
+  </section>
+  <% } %>
+</article>
+<%- include('partials/foot') %>
