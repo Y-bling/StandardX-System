@@ -8,7 +8,50 @@ import {
   parseDate,
   parseIssuingBodies,
   parseRelations,
+  yearOfCode,
+  bigramsOf,
 } from '../src/import/normalize';
+
+describe('bigramsOf', () => {
+  it('中文按相邻两字切分', () => {
+    expect(bigramsOf('变电站设计')).toEqual(['变电', '电站', '站设', '设计']);
+  });
+
+  it('单字中文保留', () => {
+    expect(bigramsOf('电')).toEqual(['电']);
+  });
+
+  it('非中文保留整词并转小写', () => {
+    expect(bigramsOf('GB 50790')).toEqual(['gb', '50790']);
+  });
+
+  it('中英文混合时各自切分', () => {
+    const bg = bigramsOf('DL/T 1000 变压器');
+    expect(bg).toContain('dl');
+    expect(bg).toContain('变压');
+    expect(bg).toContain('压器');
+  });
+
+  it('空串返回空数组', () => {
+    expect(bigramsOf('')).toEqual([]);
+  });
+});
+
+describe('yearOfCode', () => {
+  it('取末尾四位年份', () => {
+    expect(yearOfCode('GB50790-2013')).toBe(2013);
+    expect(yearOfCode('DL/T1022-2006')).toBe(2006);
+  });
+
+  it('无年份返回 null', () => {
+    expect(yearOfCode('GB50790')).toBeNull();
+    expect(yearOfCode('')).toBeNull();
+  });
+
+  it('带版本后缀的标准号不误判年份', () => {
+    expect(yearOfCode('GB50010-2010(2015年版)')).toBeNull();
+  });
+});
 
 describe('normCode', () => {
   it('去空格、统一大写', () => {

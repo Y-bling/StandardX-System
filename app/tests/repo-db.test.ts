@@ -137,6 +137,113 @@ describe('读取层集成', () => {
     }
   });
 
+  it('替代关系不存在互替环', async () => {
+    if (!ready || !repo) return;
+    const { pool } = await import('../src/db/pool');
+    const { rows } = await pool.query(
+      `SELECT count(*)::int AS n
+       FROM standard_relations a
+       JOIN standard_relations b
+         ON a.source_id = b.target_id AND b.source_id = a.target_id
+        AND a.relation_type = 'replaces' AND b.relation_type = 'replaces'`,
+    );
+    expect(Number(rows[0].n)).toBe(0);
+  });
+
+  it('按年份修正替代方向：旧标准指向新标准时记为被替代', async () => {
+    if (!ready || !repo) return;
+    const { pool } = await import('../src/db/pool');
+    const { rows } = await pool.query(
+      "SELECT id FROM standards WHERE code_norm = 'DL/T1022-2006'",
+    );
+    expect(rows.length).toBe(1);
+    const detail = await repo.getStandardDetail(Number(rows[0].id));
+    expect(detail).not.toBeNull();
+    if (!detail) return;
+
+    const replacedByCodes = detail.chain.replacedBy.map((n) => n.codeNorm);
+    expect(replacedByCodes).toContain('DL/T1022-2015');
+    // 旧标准不应该是「替代」了新标准
+    expect(detail.chain.replaces).toHaveLength(0);
+
+    const { rows: newer } = await pool.query(
+      "SELECT id FROM standards WHERE code_norm = 'DL/T1022-2015'",
+    );
+    const newerDetail = await repo.getStandardDetail(Number(newer[0].id));
+    expect(newerDetail?.chain.replaces.map((n) => n.codeNorm)).toContain('DL/T1022-2006');
+  });
+
+  it('替代链返回树结构且不重复展开', async () => {
+    if (!ready || !repo) return;
+    const { pool } = await import('../src/db/pool');
+    const { rows } = await pool.query(
+      "SELECT source_id FROM standard_relations WHERE relation_type = 'replaces' AND target_id IS NOT NULL LIMIT 1",
+    );
+    expect(rows.length).toBe(1);
+    const detail = await repo.getStandardDetail(Number(rows[0].source_id));
+    expect(detail).not.toBeNull();
+    if (!detail) return;
+    expect(Array.isArray(detail.chain.replaces)).toBe(true);
+    expect(Array.isArray(detail.chain.replacedBy)).toBe(true);
+
+    const seen = new Set<number>();
+    const walk = (nodes: { id: number | null; children: unknown[] }[]): void => {
+      for (const n of nodes) {
+        if (n.id !== null) {
+          expect(seen.has(n.id)).toBe(false);
+          seen.add(n.id);
+        }
+        walk(n.children as { id: number | null; children: unknown[] }[]);
+      }
+    };
+    walk(detail.chain.replaces);
+    walk(detail.chain.replacedBy);
+  });
+
+  it('名称二元组已全部入库', async () => {
+    if (!ready || !repo) return;
+    const { pool } = await import('../src/db/pool');
+    const { rows } = await pool.query(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE cardinality(name_bigrams) > 0)::int AS with_bigrams
+       FROM standards`,
+    );
+    expect(Number(rows[0].with_bigrams)).toBe(Number(rows[0].total));
+    expect(Number(rows[0].total)).toBeGreaterThan(0);
+  });
+
+  it('子串零结果时用二元组近似召回（ADR-026）', async () => {
+    if (!ready || !repo) return;
+    // 关键词词序与名称完全不同，精确子串必然零结果
+    const result = await repo.searchStandards({
+      q: '工程设计规程调度',
+      recordType: 'standard',
+      page: 1,
+      size: 10,
+    });
+    expect(result.fuzzy).toBe(true);
+    expect(result.total).toBeGreaterThan(0);
+    for (const item of result.items) {
+      expect(item.name.replace(/\s+/g, '')).not.toContain('工程设计规程调度');
+    }
+    expect(result.items.some((i) => i.name.includes('电力调度数据网络工程设计规程'))).toBe(true);
+  });
+
+  it('精确子串命中时不启用近似召回', async () => {
+    if (!ready || !repo) return;
+    const result = await repo.searchStandards({
+      q: '火力发电厂',
+      recordType: 'standard',
+      page: 1,
+      size: 10,
+    });
+    expect(result.fuzzy).toBe(false);
+    expect(result.total).toBeGreaterThan(0);
+    for (const item of result.items) {
+      expect(item.name.replace(/\s+/g, '')).toContain('火力发电厂');
+    }
+  });
+
   it('meta 统计与主表口径一致', async () => {
     if (!ready || !repo) return;
     const meta = await repo.getMeta();

@@ -39,51 +39,24 @@
   </section>
 
   <section class="panel">
-    <h2>替代关系</h2>
+    <h2>替代关系与溯源链</h2>
+    <p class="hint">左侧沿「本标准替代的旧标准」逐级回溯，右侧沿「替代本标准的标准」逐级向前；标注「源数据未收录」的表示被引用的标准不在当前数据源中。</p>
     <div class="rel-grid">
       <div class="rel-col">
-        <h3>本标准替代（<%= replaces.length %>）</h3>
-        <% if (replaces.length === 0) { %>
+        <h3>本标准替代的旧标准（<%= countChain(chain.replaces) %>）</h3>
+        <% if (chain.replaces.length === 0) { %>
         <p class="empty">无</p>
         <% } else { %>
-        <ul class="rel">
-          <% replaces.forEach(function (r) { %>
-          <li>
-            <% if (r.unresolved) { %>
-              <span class="code-text"><%= r.otherCode %></span>
-              <span class="badge st-muted">源数据未收录</span>
-            <% } else { %>
-              <a class="code-link" href="/standards/<%= r.otherId %>"><%= r.otherCode %></a>
-              <span class="rel-name"><%= r.otherName %></span>
-              <span class="badge <%= statusClass(r.otherStatus || '') %>"><%= r.otherStatus || '未知' %></span>
-            <% } %>
-            <% if (r.detail) { %><span class="rel-detail"><%= r.detail %></span><% } %>
-          </li>
-          <% }); %>
-        </ul>
+        <%- include('partials/chain', { nodes: chain.replaces }) %>
         <% } %>
       </div>
 
       <div class="rel-col">
-        <h3>本标准被替代（<%= replacedBy.length %>）</h3>
-        <% if (replacedBy.length === 0) { %>
+        <h3>替代本标准的标准（<%= countChain(chain.replacedBy) %>）</h3>
+        <% if (chain.replacedBy.length === 0) { %>
         <p class="empty">无</p>
         <% } else { %>
-        <ul class="rel">
-          <% replacedBy.forEach(function (r) { %>
-          <li>
-            <% if (r.unresolved) { %>
-              <span class="code-text"><%= r.otherCode %></span>
-              <span class="badge st-muted">源数据未收录</span>
-            <% } else { %>
-              <a class="code-link" href="/standards/<%= r.otherId %>"><%= r.otherCode %></a>
-              <span class="rel-name"><%= r.otherName %></span>
-              <span class="badge <%= statusClass(r.otherStatus || '') %>"><%= r.otherStatus || '未知' %></span>
-            <% } %>
-            <% if (r.detail) { %><span class="rel-detail"><%= r.detail %></span><% } %>
-          </li>
-          <% }); %>
-        </ul>
+        <%- include('partials/chain', { nodes: chain.replacedBy }) %>
         <% } %>
       </div>
     </div>

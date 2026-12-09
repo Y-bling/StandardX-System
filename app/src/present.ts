@@ -16,6 +16,15 @@ export function statusClass(status: string): string {
 
 export type QueryParams = Record<string, string | number | undefined | null>;
 
+interface ChainNodeLike {
+  children: ChainNodeLike[];
+}
+
+/** 统计替代链里的节点总数（含各级子节点） */
+export function countChain(nodes: ChainNodeLike[]): number {
+  return nodes.reduce((sum, n) => sum + 1 + countChain(n.children ?? []), 0);
+}
+
 /** 在保留现有参数的基础上覆盖若干键，值为 null / undefined / '' 时移除该键 */
 export function buildUrl(base: string, params: QueryParams, overrides: QueryParams = {}): string {
   const merged: Record<string, string> = {};

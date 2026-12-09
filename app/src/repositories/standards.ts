@@ -8,10 +8,11 @@
  * - 日期一律用 to_char 在 SQL 侧格式化为 YYYY-MM-DD，避免 node-pg 把 DATE 解析成带时区的 Date。
  */
 import { pool } from '../db/pool';
-import { normCode, normName } from '../import/normalize';
-import { likeEscape, tokenize } from './query';
+import { bigramsOf, normCode, normName } from '../import/normalize';
+import { likeEscape, tokenize, buildChainTree, type ChainNode, type ChainTree } from './query';
 
-export { likeEscape, tokenize } from './query';
+export { likeEscape, tokenize, buildChainTree } from './query';
+export type { ChainNode, ChainTree } from './query';
 
 export type RecordType = 'standard' | 'regulation';
 
@@ -49,6 +50,8 @@ export interface SearchResult {
   size: number;
   /** 当前查询条件下（不含状态筛选）的各状态条数，用于筛选栏 */
   statusCounts: Record<string, number>;
+  /** 结果来自二元组近似召回（精确子串零结果时），页面需提示用户 */
+  fuzzy: boolean;
 }
 
 export interface RelationView {
@@ -80,13 +83,60 @@ export interface SourceRowView {
   sourceUrl: string | null;
 }
 
+/** 替代关系链：replaces = 本标准替代的旧标准（溯源），replaced_by = 替代本标准的标准 */
 export interface StandardDetail extends StandardListItem {
   statusRaw: string | null;
   sourceUrl: string | null;
   issuingBodies: { id: number; name: string; province: string | null }[];
   sourceRows: SourceRowView[];
   relations: RelationView[];
+  chain: { replaces: ChainTree[]; replacedBy: ChainTree[] };
   changeEvents: { field: string; oldValue: string | null; newValue: string | null; source: string; createdAt: string }[];
+}
+
+/**
+ * 取某条标准的替代链（递归 CTE，带环保护）。
+ * direction = 'replaces' 沿「本标准替代旧标准」方向走；'replaced_by' 沿「替代本标准」方向走。
+ * 深度上限 6，路径中出现过的节点不再重复展开（关系图理论上无环，数据异常时也不会死循环）。
+ */
+export async function getRelationChain(
+  id: number,
+  direction: 'replaces' | 'replaced_by',
+): Promise<ChainNode[]> {
+  const { rows } = await pool.query(
+    `WITH RECURSIVE chain AS (
+       SELECT r.source_id AS parent_id, r.target_id AS node_id, r.target_code_norm AS node_code,
+              r.relation_type AS rel_type, r.relation_detail AS detail, 1 AS depth,
+              ARRAY[r.source_id, COALESCE(r.target_id, -1)]::bigint[] AS path
+       FROM standard_relations r
+       WHERE r.source_id = $1 AND r.relation_type = $2
+       UNION ALL
+       SELECT c.node_id AS parent_id, r.target_id AS node_id, r.target_code_norm AS node_code,
+              r.relation_type AS rel_type, r.relation_detail AS detail, c.depth + 1,
+              c.path || COALESCE(r.target_id, -1)
+       FROM chain c
+       JOIN standard_relations r
+         ON r.source_id = c.node_id AND r.relation_type = c.rel_type
+       WHERE c.depth < 6 AND r.target_id IS NOT NULL AND NOT r.target_id = ANY(c.path)
+     )
+     SELECT c.parent_id, c.node_id, c.node_code, c.detail, c.depth, t.code, t.name, t.status
+     FROM chain c
+     LEFT JOIN standards t ON t.id = c.node_id
+     ORDER BY c.depth, t.code NULLS LAST, c.node_code`,
+    [id, direction],
+  );
+
+  return rows.map((r) => ({
+    id: r.node_id === null || r.node_id === undefined ? null : Number(r.node_id),
+    parentId: r.parent_id === null || r.parent_id === undefined ? null : Number(r.parent_id),
+    code: String(r.code ?? r.node_code ?? ''),
+    codeNorm: String(r.node_code ?? ''),
+    name: (r.name as string | null) ?? null,
+    status: (r.status as string | null) ?? null,
+    depth: Number(r.depth ?? 1),
+    unresolved: r.node_id === null || r.node_id === undefined,
+    detail: (r.detail as string | null) ?? null,
+  }));
 }
 
 const LIKE_ESC = "ESCAPE '\\'";
@@ -112,7 +162,10 @@ interface BuiltFilter {
   values: unknown[];
 }
 
-function buildFilter(input: SearchInput, opts: { skipStatus?: boolean } = {}): BuiltFilter {
+function buildFilter(
+  input: SearchInput,
+  opts: { skipStatus?: boolean; skipTokens?: boolean } = {},
+): BuiltFilter {
   const clauses: string[] = ['s.record_type = $1'];
   const values: unknown[] = [input.recordType];
   const add = (v: unknown): string => {
@@ -130,16 +183,18 @@ function buildFilter(input: SearchInput, opts: { skipStatus?: boolean } = {}): B
     );
   }
 
-  for (const token of tokenize(input.q)) {
-    const codeTerm = likeEscape(normCode(token));
-    const nameTerm = likeEscape(normName(token));
-    if (!codeTerm && !nameTerm) continue;
-    const pc = add(codeTerm);
-    const pn = add(nameTerm);
-    clauses.push(
-      `(s.code_norm ILIKE '%' || ${pc} || '%' ${LIKE_ESC}
-        OR s.name_norm ILIKE '%' || ${pn} || '%' ${LIKE_ESC})`,
-    );
+  if (!opts.skipTokens) {
+    for (const token of tokenize(input.q)) {
+      const codeTerm = likeEscape(normCode(token));
+      const nameTerm = likeEscape(normName(token));
+      if (!codeTerm && !nameTerm) continue;
+      const pc = add(codeTerm);
+      const pn = add(nameTerm);
+      clauses.push(
+        `(s.code_norm ILIKE '%' || ${pc} || '%' ${LIKE_ESC}
+          OR s.name_norm ILIKE '%' || ${pn} || '%' ${LIKE_ESC})`,
+      );
+    }
   }
 
   return { where: clauses.join(' AND '), values };
@@ -160,6 +215,75 @@ function mapListItem(row: Record<string, unknown>): StandardListItem {
     conflictPending: Boolean(row.conflict_pending),
     sourceRowCount: Number(row.source_row_count ?? 1),
     recordType: String(row.record_type ?? 'standard'),
+  };
+}
+
+/**
+ * 二元组近似召回：子串检索零结果时，用名称二元组做近似匹配补一轮。
+ * 规则：查询词二元组 ≥ 3 个时允许最多缺 1 个（覆盖「词序不同」的情况）；
+ *       2 个时要求全部命中，避免误召回。
+ * 依据 ADR-026。
+ */
+async function searchByBigrams(
+  input: SearchInput,
+  bigrams: string[],
+): Promise<SearchResult | null> {
+  if (bigrams.length < 2) return null;
+
+  const variants: string[][] =
+    bigrams.length >= 3
+      ? bigrams.map((_, i) => bigrams.filter((__, j) => j !== i))
+      : [bigrams];
+
+  const build = (opts: { skipStatus?: boolean }) => {
+    const f = buildFilter(input, { skipTokens: true, ...opts });
+    const params = [...f.values];
+    const push = (v: unknown): string => {
+      params.push(v);
+      return `$${params.length}`;
+    };
+    const cond = variants.map((v) => `s.name_bigrams @> ${push(v)}`).join(' OR ');
+    return { where: f.where, cond, params, push };
+  };
+
+  const list = build({});
+  const count = build({});
+  const status = build({ skipStatus: true });
+
+  const pBigrams = list.push(bigrams);
+  const pName = list.push(normName(input.q ?? ''));
+  const pLimit = list.push(input.size);
+  const pOffset = list.push((input.page - 1) * input.size);
+
+  const listSql = `SELECT ${LIST_COLUMNS} FROM standards s
+    WHERE ${list.where} AND (${list.cond})
+    ORDER BY (SELECT count(*) FROM unnest(s.name_bigrams) b WHERE b = ANY(${pBigrams})) DESC,
+             similarity(s.name_norm, ${pName}) DESC,
+             s.implement_date DESC NULLS LAST, s.id
+    LIMIT ${pLimit} OFFSET ${pOffset}`;
+  const countSql = `SELECT count(*)::int AS total FROM standards s
+    WHERE ${count.where} AND (${count.cond})`;
+  const statusSql = `SELECT s.status, count(*)::int AS n FROM standards s
+    WHERE ${status.where} AND (${status.cond}) GROUP BY s.status`;
+
+  const [listRows, countRows, statusRows] = await Promise.all([
+    pool.query(listSql, list.params),
+    pool.query(countSql, count.params),
+    pool.query(statusSql, status.params),
+  ]);
+
+  const statusCounts: Record<string, number> = {};
+  for (const row of statusRows.rows) {
+    statusCounts[String(row.status)] = Number(row.n);
+  }
+
+  return {
+    items: listRows.rows.map(mapListItem),
+    total: Number(countRows.rows[0]?.total ?? 0),
+    page: input.page,
+    size: input.size,
+    statusCounts,
+    fuzzy: true,
   };
 }
 
@@ -215,13 +339,22 @@ export async function searchStandards(input: SearchInput): Promise<SearchResult>
     statusCounts[String(row.status)] = Number(row.n);
   }
 
-  return {
+  const result: SearchResult = {
     items: list.rows.map(mapListItem),
     total: Number(count.rows[0]?.total ?? 0),
     page: input.page,
     size: input.size,
     statusCounts,
+    fuzzy: false,
   };
+
+  // 子串零结果时用二元组近似匹配补召回（ADR-026）
+  if (result.total === 0 && q) {
+    const fuzzy = await searchByBigrams(input, bigramsOf(normName(q)));
+    if (fuzzy && fuzzy.total > 0) return fuzzy;
+  }
+
+  return result;
 }
 
 /** 输入联想：标准号前缀优先，其次名称子串 */
@@ -280,7 +413,8 @@ export async function getStandardDetail(id: number): Promise<StandardDetail | nu
   if (base.rows.length === 0) return null;
   const item = mapListItem(base.rows[0]);
 
-  const [sourceRows, outgoing, incoming, bodies, events] = await Promise.all([
+  const [sourceRows, outgoing, incoming, bodies, events, chainReplaces, chainReplacedBy] =
+    await Promise.all([
     pool.query(
       `SELECT id, source_seq, status_raw, category_raw, domain_raw, code_raw, name_raw,
               publish_date_raw, implement_date_raw, abolish_date_raw,
@@ -322,6 +456,8 @@ export async function getStandardDetail(id: number): Promise<StandardDetail | nu
        LIMIT 50`,
       [id],
     ),
+    getRelationChain(id, 'replaces'),
+    getRelationChain(id, 'replaced_by'),
   ]);
 
   const relations: RelationView[] = [];
@@ -392,6 +528,10 @@ export async function getStandardDetail(id: number): Promise<StandardDetail | nu
       sourceUrl: (r.source_url as string | null) ?? null,
     })),
     relations,
+    chain: {
+      replaces: buildChainTree(chainReplaces, id),
+      replacedBy: buildChainTree(chainReplacedBy, id),
+    },
     changeEvents: events.rows.map((r) => ({
       field: String(r.field),
       oldValue: (r.old_value as string | null) ?? null,

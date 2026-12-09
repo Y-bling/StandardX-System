@@ -1,0 +1,20 @@
+<ul class="chain">
+  <% nodes.forEach(function (n) { %>
+  <li>
+    <div class="chain-row">
+      <% if (n.unresolved) { %>
+        <span class="code-text"><%= n.code %></span>
+        <span class="badge st-muted">源数据未收录</span>
+      <% } else { %>
+        <a class="code-link" href="/standards/<%= n.id %>"><%= n.code %></a>
+        <span class="rel-name"><%= n.name %></span>
+        <span class="badge <%= statusClass(n.status || '') %>"><%= n.status || '未知' %></span>
+      <% } %>
+      <% if (n.detail) { %><span class="rel-detail"><%= n.detail %></span><% } %>
+    </div>
+    <% if (n.children && n.children.length) { %>
+      <%- include('chain', { nodes: n.children }) %>
+    <% } %>
+  </li>
+  <% }); %>
+</ul>

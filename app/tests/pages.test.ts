@@ -113,6 +113,35 @@ describe('页面与接口冒烟', () => {
     expect(res.body).toContain('替代关系');
   });
 
+  it('多级替代链的详情页正常渲染（嵌套模板可递归展开）', async () => {
+    if (!ready || !built) return;
+    const { pool } = await import('../src/db/pool');
+    // 找一条替代链深度 >= 2 的标准：只有多级链才会触发 chain 模板的嵌套 include
+    const { rows } = await pool.query(
+      `WITH RECURSIVE chain AS (
+         SELECT r.source_id, r.target_id, 1 AS depth, ARRAY[r.source_id, r.target_id]::bigint[] AS path
+           FROM standard_relations r
+          WHERE r.relation_type = 'replaced_by' AND r.target_id IS NOT NULL
+         UNION ALL
+         SELECT c.source_id, r.target_id, c.depth + 1, c.path || r.target_id
+           FROM chain c
+           JOIN standard_relations r ON r.source_id = c.target_id AND r.relation_type = 'replaced_by'
+          WHERE c.depth < 6 AND r.target_id IS NOT NULL AND NOT r.target_id = ANY(c.path)
+       )
+       SELECT source_id FROM chain WHERE depth >= 2 GROUP BY source_id ORDER BY source_id LIMIT 1`,
+    );
+    expect(rows.length).toBe(1);
+
+    const res = await built.app.inject({
+      method: 'GET',
+      url: '/standards/' + String(rows[0].source_id),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('替代关系与溯源链');
+    // 嵌套链节点：至少渲染出两级 .chain 容器
+    expect(res.body.match(/class="chain"/g)?.length ?? 0).toBeGreaterThan(1);
+  });
+
   it('冲突组详情页展示待确认与全部原始行', async () => {
     if (!ready || !built) return;
     const { pool } = await import('../src/db/pool');

@@ -1,5 +1,61 @@
 import { describe, expect, it } from 'vitest';
-import { buildUrl, pageWindow, statusClass } from '../src/present';
+import { buildUrl, countChain, pageWindow, statusClass } from '../src/present';
+import { buildChainTree, type ChainNode } from '../src/repositories/query';
+
+describe('buildChainTree', () => {
+  const node = (id: number | null, parentId: number, code: string, depth: number): ChainNode => ({
+    id,
+    parentId,
+    code,
+    codeNorm: code,
+    name: id === null ? null : `名称${code}`,
+    status: id === null ? null : '现行',
+    depth,
+    unresolved: id === null,
+    detail: null,
+  });
+
+  it('按父子关系组织成多级树', () => {
+    const tree = buildChainTree(
+      [node(2, 1, 'A', 1), node(3, 2, 'B', 2), node(null, 3, 'C', 3)],
+      1,
+    );
+    expect(tree).toHaveLength(1);
+    expect(tree[0].code).toBe('A');
+    expect(tree[0].children).toHaveLength(1);
+    expect(tree[0].children[0].code).toBe('B');
+    expect(tree[0].children[0].children).toHaveLength(1);
+    expect(tree[0].children[0].children[0].code).toBe('C');
+    expect(tree[0].children[0].children[0].unresolved).toBe(true);
+    // 未收录的节点没有下级
+    expect(tree[0].children[0].children[0].children).toHaveLength(0);
+  });
+
+  it('同一父节点下保持传入顺序', () => {
+    const tree = buildChainTree(
+      [node(2, 1, 'A', 1), node(3, 1, 'B', 1), node(4, 1, 'C', 1)],
+      1,
+    );
+    expect(tree.map((n) => n.code)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('没有节点时返回空数组', () => {
+    expect(buildChainTree([], 1)).toEqual([]);
+  });
+});
+
+describe('countChain', () => {
+  it('统计包含各级子节点的总数', () => {
+    const tree = buildChainTree(
+      [
+        { id: 2, parentId: 1, code: 'A', codeNorm: 'A', name: 'a', status: '现行', depth: 1, unresolved: false, detail: null },
+        { id: 3, parentId: 2, code: 'B', codeNorm: 'B', name: 'b', status: '现行', depth: 2, unresolved: false, detail: null },
+      ],
+      1,
+    );
+    expect(countChain(tree)).toBe(2);
+  });
+});
 
 describe('buildUrl', () => {
   it('保留未覆盖的参数', () => {

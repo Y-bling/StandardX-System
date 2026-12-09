@@ -161,6 +161,14 @@ main.wrap { padding-top: 24px; padding-bottom: 40px; flex: 1 0 auto; }
 .summary { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
 .summary strong { color: var(--text); }
 .clear { margin-left: 10px; font-size: 13px; }
+.approx-hint {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #fdf3e0;
+  color: #8a5a00;
+  font-size: 13px;
+}
 
 .layout { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
 .side {
@@ -169,20 +177,29 @@ main.wrap { padding-top: 24px; padding-bottom: 40px; flex: 1 0 auto; }
   border-radius: var(--radius);
   padding: 16px 16px 18px;
 }
-.facet { list-style: none; margin: 0; padding: 0; }
-.facet li { margin-bottom: 2px; }
-.facet a {
+.side h3 { margin: 16px 0 8px; }
+.side h3:first-of-type { margin-top: 12px; }
+/* 筛选项：横向 chip 按钮，空间不够自动换行 */
+.facet-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: 6px;
-  color: var(--text);
-  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
-.facet a:hover { background: #f0f4f9; text-decoration: none; }
-.facet a.on { background: #e8f0fe; color: var(--brand); font-weight: 600; }
-.facet a span { color: var(--muted); font-size: 12px; }
+.facet-chips a {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fbfcfd;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.facet-chips a:hover { border-color: var(--brand); color: var(--brand); text-decoration: none; }
+.facet-chips a.on { background: #e8f0fe; border-color: #b6cff3; color: var(--brand); font-weight: 600; }
 
 .body-form { display: flex; flex-direction: column; gap: 8px; }
 .body-form select {
@@ -264,6 +281,23 @@ main.wrap { padding-top: 24px; padding-bottom: 40px; flex: 1 0 auto; }
 .kv tr:last-child td { border-bottom: 0; }
 
 .rel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+/* 替代关系溯源链 */
+.chain { list-style: none; margin: 0; padding: 0; }
+.chain > li { padding: 0; }
+.chain .chain {
+  margin: 2px 0 8px 12px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+.chain-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 14px;
+}
+
 .rel { list-style: none; margin: 0; padding: 0; }
 .rel li {
   display: flex;

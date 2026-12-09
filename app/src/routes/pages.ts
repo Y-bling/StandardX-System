@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config';
-import { buildUrl, pageWindow, statusClass } from '../present';
+import { buildUrl, countChain, pageWindow, statusClass } from '../present';
 import { getSiteInfo } from '../site';
 import { renderView } from '../views';
 import {
@@ -99,6 +99,7 @@ async function renderList(
   const totalPages = Math.max(1, Math.ceil(result.total / q.size));
   const params = { q: q.q, status: q.status, domain: q.domain, category: q.category, body: q.body };
   const isRegulation = recordType === 'regulation';
+  const bodyName = q.body ? (site.bodies.find((b) => b.id === q.body)?.name ?? '') : '';
 
   return sendHtml(
     reply,
@@ -114,6 +115,7 @@ async function renderList(
       query: q,
       params,
       base,
+      bodyName,
       totalPages,
       pages: pageWindow(q.page, totalPages),
     }),
@@ -152,8 +154,6 @@ export async function registerPageRoutes(app: FastifyInstance): Promise<void> {
     }
     const site = await getSiteInfo();
 
-    const replaces = detail.relations.filter((r) => r.type === 'replaces');
-    const replacedBy = detail.relations.filter((r) => r.type === 'replaced_by');
     const distinctStatuses = [
       ...new Set(detail.sourceRows.map((r) => r.statusRaw).filter((s): s is string => Boolean(s))),
     ];
@@ -167,8 +167,8 @@ export async function registerPageRoutes(app: FastifyInstance): Promise<void> {
           `${detail.name} 的状态、实施日期与替代关系`,
         ),
         detail,
-        replaces,
-        replacedBy,
+        chain: detail.chain,
+        countChain,
         distinctStatuses,
       }),
       200,

@@ -11,6 +11,8 @@ import {
   parseDate,
   parseIssuingBodies,
   parseRelations,
+  yearOfCode,
+  bigramsOf,
 } from './normalize';
 
 export interface ImportResult {
@@ -72,6 +74,7 @@ async function insertStandards(
         g.conflict,
         g.rows.length,
         batchId,
+        bigramsOf(g.nameNorm),
       ];
     });
     const { text, values } = tuplesOf(rows);
@@ -80,7 +83,7 @@ async function insertStandards(
          code, code_norm, name, name_norm, status, status_raw,
          category, domain, issuing_body_raw,
          publish_date, implement_date, abolish_date, source_url,
-         record_type, conflict_pending, source_row_count, import_batch_id
+         record_type, conflict_pending, source_row_count, import_batch_id, name_bigrams
        ) VALUES ${text} RETURNING id`,
       values,
     );
@@ -180,13 +183,23 @@ async function insertRelations(
     const sourceId = idByGroup.get(g);
     if (sourceId === undefined) continue;
 
+    const sourceYear = yearOfCode(g.codeNorm);
     const merged = new Map<string, { targetCodeNorm: string; type: RelationType; detail: string | null }>();
     for (const row of g.rows) {
       const rel = (row.relation ?? '').trim();
       const detail = RELATION_KEYWORDS.has(rel) ? rel : null;
       for (const p of parseRelations(row.replaced, row.relation)) {
-        const k = `${p.targetCodeNorm}\u0000${p.type}`;
-        if (!merged.has(k)) merged.set(k, { ...p, detail });
+        // 方向判定：源数据在「旧标准」那一行把被替代的新标准号填进了替代标准列，
+        // 且多数没写「被…代替」关键词，解析器无法区分方向。
+        // 规则：目标年份晚于本标准年份 = 本标准被它替代（replaced_by）。
+        // 标准不可能替代比自己更新的标准，因此年份是可靠的方向信号。
+        let type = p.type;
+        if (type === 'replaces' && sourceYear !== null) {
+          const targetYear = yearOfCode(p.targetCodeNorm);
+          if (targetYear !== null && targetYear > sourceYear) type = 'replaced_by';
+        }
+        const k = `${p.targetCodeNorm}\u0000${type}`;
+        if (!merged.has(k)) merged.set(k, { targetCodeNorm: p.targetCodeNorm, type, detail });
       }
     }
 

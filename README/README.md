@@ -63,7 +63,7 @@ StandardX —— 面向工程建设 / 电力行业的规范标准查询平台（
 |---|---|
 | `README/README.md` | 本协作协议（AI 必读） |
 | `README/status.md` | 全局进度看板，每次会话结束前必须更新 |
-| `README/decisions.md` | 架构与技术决策记录（ADR） |
+| `README/decisions.md` | 架构与技术决策记录（ADR-001 ~ ADR-029） |
 | `README/handoff.json` | 任务交接协议，仅在切换 AI 时生成 |
 | `README/handoff.template.json` | 交接协议模板 |
 | `docs/架构设计-v1.md` | 完整架构设计与服务器承载能力评估 |
@@ -72,6 +72,8 @@ StandardX —— 面向工程建设 / 电力行业的规范标准查询平台（
 | `规范标准汇总总表_去重版.xlsx` | 阶段 0 去重副本，仅供人工比对（**网站导入从 `data/` 原始文件读入**） |
 | `docker-compose.yml` | 四容器编排，本地 Windows 与服务器 Ubuntu 共用（ADR-017） |
 | `app/` | 后端工程：TS / Fastify / 迁移 / 导入管线 / 测试 |
+| `app/views/` | EJS 模板（SSR 页面与 partials） |
+| `app/migrations/` | 数据库迁移（`001_standards` / `002_core` / `003_search_bigrams`） |
 
 ---
 
@@ -84,6 +86,8 @@ StandardX —— 面向工程建设 / 电力行业的规范标准查询平台（
 | 带宽 | 静态资源与页面 HTML **必须走 CDN**，本机只回源动态内容 |
 | 技术栈 | 后端 Node.js + TypeScript；数据库 PostgreSQL 16 |
 | 数据规模 | 主表 23,244 条 + 溯源表 24,374 条原始行，PG 内置全文检索足够（见 ADR-018） |
+| 替代关系 | 方向按标准号年份判定，不存在互替环（ADR-026）；溯源链用服务端递归 CTE（ADR-028） |
+| 中文召回 | 精确子串优先，零结果时二元组 + GIN 索引近似兜底并标注（ADR-027） |
 | 版权 | **不提供规范全文 PDF 下载**，只做信息查询 |
 | 隐私 | 私有字段（本地存在情况 / 存在路径）**不入库** |
 | 唯一键 | `(规范化标准号, 规范化标准名称)`，不设标准号唯一索引 |

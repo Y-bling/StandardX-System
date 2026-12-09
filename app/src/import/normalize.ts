@@ -70,6 +70,15 @@ export function normName(raw: string): string {
   return n.replace(/\s+/g, '');
 }
 
+/**
+ * 取标准号中的发布年份（末尾的 -YYYY），无年份返回 null。
+ * 用于判定替代关系方向：标准不可能替代比自己更新的标准。
+ */
+export function yearOfCode(codeNorm: string): number | null {
+  const m = (codeNorm ?? '').match(/-(\d{4})$/);
+  return m ? Number(m[1]) : null;
+}
+
 export function normStatus(raw: string): string {
   const s = (raw ?? '').trim();
   return STATUS_MAP[s] ?? s;
@@ -122,6 +131,33 @@ export function extractCodes(text: string): string[] {
     out.push(year ? `${prefix}${num}-${year}` : `${prefix}${num}`);
   }
   return out;
+}
+
+/**
+ * 生成中文检索用的二元组（bigram）。
+ * 中文连续片段按相邻两字切分；非中文片段保留整词（转小写）。
+ * 例：「直流架空输电线路设计规范」→ 直流, 流架, 架空, 空输, 输电, 电线, 线路, 路设, 设计, 计规, 规范
+ * 用途：子串检索零结果时用二元组近似匹配补召回（见 ADR-026）。
+ */
+export function bigramsOf(text: string): string[] {
+  const out: string[] = [];
+  const s = (text ?? '').trim();
+  if (!s) return out;
+  const segments = s.match(/[\u4e00-\u9fff]+|[^\u4e00-\u9fff]+/g) ?? [];
+  for (const seg of segments) {
+    if (/^[\u4e00-\u9fff]+$/.test(seg)) {
+      if (seg.length === 1) {
+        out.push(seg);
+        continue;
+      }
+      for (let i = 0; i + 1 < seg.length; i += 1) out.push(seg.slice(i, i + 2));
+    } else {
+      for (const w of seg.split(/[\s._/\\-]+/)) {
+        if (w) out.push(w.toLowerCase());
+      }
+    }
+  }
+  return [...new Set(out)];
 }
 
 export type RelationType = 'replaces' | 'replaced_by';
