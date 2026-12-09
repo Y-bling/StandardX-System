@@ -63,7 +63,7 @@ StandardX —— 面向工程建设 / 电力行业的规范标准查询平台（
 |---|---|
 | `README/README.md` | 本协作协议（AI 必读） |
 | `README/status.md` | 全局进度看板，每次会话结束前必须更新 |
-| `README/decisions.md` | 架构与技术决策记录（ADR-001 ~ ADR-035） |
+| `README/decisions.md` | 架构与技术决策记录（ADR-001 ~ ADR-037） |
 | `README/handoff.json` | 任务交接协议，仅在切换 AI 时生成 |
 | `README/handoff.template.json` | 交接协议模板 |
 | `docs/架构设计-v1.md` | 完整架构设计与服务器承载能力评估 |
@@ -74,8 +74,8 @@ StandardX —— 面向工程建设 / 电力行业的规范标准查询平台（
 | `app/` | 后端工程：TS / Fastify / 迁移 / 导入管线 / 测试 |
 | `app/src/auth/` | 认证与权限：scrypt 密码、Redis 会话、RBAC、CSRF、建管理员脚本 |
 | `app/views/` | EJS 模板（SSR 页面与 partials） |
-| `app/views/admin/` | 后台管理系统模板 |
-| `app/migrations/` | 数据库迁移（`001_standards` / `002_core` / `003_search_bigrams` / `004_stage3`） |
+| `app/views/admin/` | 后台管理系统模板（含左侧模块侧边栏 `sidebar.ejs`） |
+| `app/migrations/` | 数据库迁移（`001_standards` / `002_core` / `003_search_bigrams` / `004_stage3` / `005_editor`） |
 
 ---
 
@@ -100,6 +100,8 @@ StandardX —— 面向工程建设 / 电力行业的规范标准查询平台（
 | 会话 | 存 Redis，Cookie 只放会话 id；密码哈希用 Node 内置 scrypt（ADR-031） |
 | 内容审核 | 固定状态机 `draft → pending → published / offline`，草稿不能直接发布（ADR-033） |
 | 后台技术 | Fastify SSR + EJS + 浏览器原生表单，**不引入前端框架与构建链**（ADR-034） |
+| 后台导航 | **左侧模块侧边栏**，导航结构集中在 `app/src/routes/admin-nav.ts`，按权限自动隐藏（ADR-037） |
+| 内容编辑 | 公众号式编辑器（封面图 / 富文本 / 摘要 / 预览），正文入库前**服务端白名单净化**（ADR-036） |
 | 一期范围 | **不做变更提醒推送**（只保留变更历史） |
 
 ---

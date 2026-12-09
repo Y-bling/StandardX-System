@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-09 22:50 (GMT+8)",
+  "created_by": "MCode (mavis)",
+  "project": "StandardX",
+  "current_phase": {
+    "id": "3",
+    "name": "内容发布与后台管理系统",
+    "status": "主体完成；本轮完成后台重设计（公众号式编辑器 + 封面图 + 左侧模块侧边栏）与首页后台入口，本文件为交接产物"
+  },
+  "objective": "接手阶段 3 收尾并推进阶段 4：把后台的内容发布链路补成可对外的内容板块（公开页 / 增量导入 / 变更历史），并为阶段 5 上线做准备。",
+  "completed": [
+    "阶段 0-2：架构设计、Docker 四容器、Excel 导入（主表 23,244 / 溯源 24,374）、检索 / 详情 / 替代关系溯源链 / 法规板块（ADR-001~ADR-030）",
+    "阶段 3 认证与 RBAC：scrypt 密码、Redis 会话、CSRF、四角色、内容审核状态机、后台用户管理与管理员重置密码（ADR-031~ADR-035）",
+    "本轮：首页顶栏导航在「规范查询」旁边新增「后台管理」入口（未登录由 requireAdminSession 跳转 /login?next=/admin）",
+    "本轮：新建 / 编辑内容页重写为公众号式编辑器 —— 大标题输入 + 19 个动作的富文本工具栏 + contenteditable 正文 + 字数统计 + 保存栏 + 预览 + HTML 源码折叠区",
+    "本轮：封面图与正文插图上传（前端 base64 → POST /api/v1/admin/media → PostgreSQL media_files BYTEA → 公开 GET /media/:id 长缓存 + nosniff，单图 2MB 上限）",
+    "本轮：摘要字段 digest +「从正文提取」一键生成 + 留空时自动截取正文开头 120 字",
+    "本轮：自研 HTML 白名单净化器 app/src/util/sanitize.ts，写入前净化 + 读取渲染兜底，事件处理器全剥、javascript:/data: 拦截（ADR-036）",
+    "本轮：后台重设计为左侧模块侧边栏，导航结构集中在 app/src/routes/admin-nav.ts，按权限自动隐藏、当前模块高亮、窄屏退化单列（ADR-037）",
+    "本轮：迁移 005_editor.sql 已执行（media_files 表 + articles.cover_media_id / content_format / digest / view_count + 正文长度约束 + 栏目状态索引）",
+    "本轮：APP_VERSION 0.2.1 → 0.3.0（config.ts 默认值与 .env.example 同步）",
+    "本轮：修掉两个表单 bug —— 栏目选「未分类」（空值）被 zod 判非法导致整页 400；新建校验失败时表单 POST 到 /admin/articles/undefined/update",
+    "测试：容器内 npm run typecheck 通过，npm test 132 项全部通过（新增 sanitize 18 项、editor 6 项）",
+    "浏览器实测：后台概览（侧边栏 4 组 8 入口）、新建内容页；工具栏加粗、斜体、引用、无序列表均生效，摘要自动提取与预览展开正常，隐藏源码框同步"
+  ],
+  "in_progress": [
+    "阶段 4 准备：内容公开页（解读 / 蒸馏的列表与详情，如 /articles 与 /articles/:slug）尚未开工，目前只有后台管理端与 JSON API",
+    "增量导入尚未开工：现有导入是全量重载，会破坏已发布内容与 article_standard_links 关联，必须先改成增量"
+  ],
+  "blockers": [
+    "变更历史无数据：standard_change_events 从未被写入（ADR-006 要求变更可追溯），必须随增量导入一起做",
+    "Redis 站点字典缓存未迁移：站点字典与统计仍是进程内 60 秒缓存，多实例部署会失效",
+    "未部署到服务器：本地 Docker 已跑通、生产镜像已实测，但无服务器访问权限，阶段 5 需用户配合",
+    "依赖安全告警 2 条 high：xlsx@0.18.5 无补丁、zod 需升 4.x（破坏性）；用户已决定 zod 暂不升级",
+    "待人工确认的数据问题：7 组状态冲突、77 组排版差异、52 行标准号缺失、26 行状态「未知」、脏机构值「能源」43 条",
+    "团队规模与栏目级数据权限：用户此前说「等后台管理系统完成后再处理」，后台现已完成，可以开始询问"
+  ],
+  "next_actions": [
+    "内容公开页：/articles 列表 + /articles/:slug 详情，复用 articles 仓储与已净化的 content；首页导航加「解读」入口",
+    "增量导入管线：按 (code_norm, name_norm) 增量 upsert，变更时写入 standard_change_events；先出设计再动手",
+    "规范与解读的关联维护界面（article_standard_links 表已建，后台暂无操作入口）",
+    "新增后台模块：规范导入、数据字典、审计日志等 —— 在 app/src/routes/admin-nav.ts 加分组与条目即可（ADR-037 预留的扩展点）",
+    "阶段 5 上线准备：叠加 docker-compose.prod.yml、CDN 配置、HTTPS、监控、备份与恢复演练",
+    "找用户确认团队规模，以及是否需要栏目级数据权限"
+  ],
+  "inputs": {
+    "files": [
+      "README/README.md（协作协议，必读）",
+      "README/status.md（全局进度看板，必读）",
+      "README/decisions.md（ADR-001~ADR-037，必读）",
+      "README/handoff.template.json（交接格式模板）",
+      "docs/架构设计-v1.md",
+      "data/规范标准汇总总表_原始.xlsx（只读数据源，容器内挂 /data）"
+    ],
+    "commands": [
+      "docker compose exec -T app npm run typecheck",
+      "docker compose exec -T app npm test",
+      "docker compose exec -T app npm run migrate",
+      "docker compose exec -T app npm run create-admin -- <用户名> [密码]",
+      "docker compose restart app（新增源码文件后必须执行，tsx watch 不加载新路由）",
+      "docker compose exec -T postgres psql -U standardx -d standardx -c \"SELECT ...\""
+    ],
+    "external_facts": [
+      "服务器：腾讯轻量 2C4G / 6Mbps / 600GB 月流量包（含 CDN 与边缘安全加速），ICP 备案已完成",
+      "容器配额：nginx 128MB / app 768MB / postgres 1.2GB / redis 192MB",
+      "本地访问：http://127.0.0.1:8080/（nginx → app → postgres / redis），后台 /admin 需登录"
+    ]
+  },
+  "outputs": {
+    "files": [
+      "app/src/util/sanitize.ts（新增：HTML 白名单净化器 + htmlToText + excerptOf）",
+      "app/src/repositories/media.ts（新增：图片存取）",
+      "app/src/routes/media.ts（新增：GET /media/:id、POST /api/v1/admin/media）",
+      "app/src/routes/admin-nav.ts（新增：后台左侧导航结构定义）",
+      "app/public/static/editor.js（新增：工具栏 / 上传 / 摘要提取 / 预览）",
+      "app/views/admin/sidebar.ejs（新增）",
+      "app/views/admin/layout.ejs、foot.ejs（改为 admin-shell 两栏）",
+      "app/views/admin/article-form.ejs（重写为公众号式编辑器）",
+      "app/views/admin/articles.ejs（列表加封面缩略图）",
+      "app/views/partials/head.ejs（导航新增「后台管理」）",
+      "app/src/repositories/articles.ts（写入净化 + 摘要自动生成 + 封面字段）",
+      "app/src/routes/admin-pages-content.ts、admin-pages-users.ts、admin-pages-overview.ts、admin-shared.ts（注入 nav / navKey）",
+      "app/src/routes/content.ts（JSON API 支持 digest / contentFormat / coverMediaId）",
+      "app/src/app.ts（注册媒体路由）",
+      "app/migrations/005_editor.sql（新增，已执行）",
+      "app/tests/sanitize.test.ts（新增 18 项）、app/tests/editor.test.ts（新增 6 项）",
+      "app/public/static/app.css（追加侧边栏与编辑器样式；APP_VERSION 已提到 0.3.0）",
+      "README/status.md、README/decisions.md、README/README.md、README/handoff.json"
+    ],
+    "database_changes": [
+      "迁移 005_editor.sql：CREATE TABLE media_files（id/filename/mime_type/byte_size/content BYTEA/uploaded_by/created_at）；ALTER TABLE articles ADD COLUMN cover_media_id / content_format / digest / view_count + CHECK chk_articles_content_len（不超过 2,000,000 字符）；CREATE INDEX idx_articles_category_status",
+      "本地库现状：standards 23,244、standard_sources 24,374、relations 5,473、regulations 254、categories 2；articles 与 review_logs 已清空，users 仅 admin 一个"
+    ],
+    "notes": "本轮数据库改动只有 005 迁移，无数据订正；内容表当前为空，可放心做内容侧开发。"
+  },
+  "acceptance_criteria": [
+    "docker compose exec -T app npm run typecheck 无错误",
+    "docker compose exec -T app npm test 全部通过（当前基线 132 项）",
+    "首页导航在「规范查询」旁边有「后台管理」入口，未登录时跳转 /login?next=/admin",
+    "后台左侧有分组侧边栏（工作台 / 内容管理 / 系统管理 / 站点），当前模块高亮，无权限条目不出现",
+    "新建内容页具备：标题、格式工具栏、正文编辑区、封面图上传、摘要、栏目、预览、保存",
+    "正文入库前已被净化：保存含脚本的正文后，库里与页面上均无脚本内容",
+    "改动 app/public/ 下文件时 APP_VERSION 同步提升"
+  ],
+  "must_not_do": [
+    "不要在宿主机执行 npm / pnpm（PowerShell 执行策略会拦 npm.ps1），一律 docker compose exec -T app npm ...",
+    "不要新增源码文件后只靠 tsx watch，新路由必须 docker compose restart app 才生效",
+    "改 app/public/ 下的文件必须同时提升 APP_VERSION（config.ts 默认值 + .env.example），否则 CDN 长缓存不刷新",
+    "不要引入微服务 / Elasticsearch / Kafka / RabbitMQ（4GB 内存红线），不要引入前端框架与构建链（ADR-034）",
+    "不要做规范全文 PDF 下载（版权，ADR-004）",
+    "不要采集手机号 / 邮箱（ADR-005），不要把私有字段（本地存在情况 / 存在路径）入库（ADR-008）",
+    "不要把凭据、密码、token 写进仓库或文档；本地调试账号密码不入库也不入仓库",
+    "不要在未更新 README/status.md 的情况下声称任务完成；不要删除 README 目录及其历史",
+    "不要用全量重载导入刷新数据（会破坏已发布内容与 article_standard_links 关联）",
+    "PowerShell 5.1 不支持 && 与 ||，多条命令用 ; 分隔",
+    "删除文件用独立的 rm <相对路径> 命令，不要把 rm 与 cd / docker 组合在同一条命令里",
+    "EJS include 路径相对当前模板自身目录解析：views/ 根下用 include('partials/xxx')，views/partials/ 下自包含用 include('xxx')（ADR-029）"
+  ],
+  "reference_docs": [
+    "README/README.md",
+    "README/status.md",
+    "README/decisions.md",
+    "README/handoff.template.json",
+    "docs/架构设计-v1.md"
+  ],
+  "open_questions": [
+    "团队规模，以及是否需要栏目级数据权限？（用户此前说等后台管理系统完成后再处理，现在可以问了）",
+    "边缘安全加速套餐额度、CDN 回源是否计入 6Mbps / 600GB 待用户核实",
+    "zod 是否在阶段 5 上线前升到 4.x？（用户已决定暂不升级，保持 3.x）"
+  ]
+}

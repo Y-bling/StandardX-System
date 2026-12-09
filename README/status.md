@@ -1,16 +1,17 @@
 # 全局进度看板
 
 > 每次会话结束前必须更新本文件。缺失更新即视为该会话未完成。
-> 最后更新：2026-12-09 22:40 (GMT+8) ｜ 更新者：MCode (mavis)
+> 最后更新：2026-12-09 22:50 (GMT+8) ｜ 更新者：MCode (mavis)
 
 ---
 
 ## 当前阶段
 
-**阶段 3 — 内容发布与后台管理系统（主体完成）**
+**阶段 3 — 内容发布与后台管理系统（主体完成，本轮完成后台重设计）**
 
 本地访问地址：`http://127.0.0.1:8080/`（nginx → app → postgres / redis 四容器）。
-后台管理：`http://127.0.0.1:8080/admin`（需登录）。
+后台管理：`http://127.0.0.1:8080/admin`（需登录）：**左侧模块侧边栏**（工作台 / 内容管理 / 系统管理 / 站点）+ **公众号式内容编辑器**（封面图 / 富文本工具栏 / 摘要 / 预览）。
+本轮已生成 `README/handoff.json`：**下一阶段由其他 AI 接手**，接手前先读它。
 
 ---
 
@@ -150,6 +151,48 @@
 - [x] 浏览器实测：登录 → 概览 → 新建内容（中文标题正常）→ 内容列表 → 用户管理，渲染正常、控制台 **0 条 warn/error**
 - [x] 新增 ADR：**ADR-031**（会话存 Redis + scrypt 密码）、**ADR-032**（密码找回 = 管理员重置）、**ADR-033**（内容审核状态机）、**ADR-034**（后台用原生表单不用前端框架）、**ADR-035**（空检索前端拦截 / 服务端保留浏览入口）
 
+### 阶段 3 深化改造（本次会话：公众号式编辑器 + 后台侧边栏）
+
+**A. 首页导航增加后台管理入口（用户要求 1）**
+
+- [x] 顶栏导航在「规范查询」右侧新增「后台管理」，指向 `/admin`；未登录时由 `requireAdminSession` 跳转 `/login?next=/admin`
+- [x] 实测首页导航文本为「规范查询 / 后台管理」
+
+**B. 新建内容页改为公众号式发布（用户要求 2）**
+
+- [x] 重写 `views/admin/article-form.ejs`：左侧正文画布（大标题输入 + 格式工具栏 + contenteditable 正文 + 字数统计 + 保存栏），右侧属性栏（封面图 / 摘要 / 栏目）
+- [x] 工具栏 19 个动作：加粗 / 斜体 / 下划线 / 删除线 / H2 / H3 / 正文 / 引用 / 无序列表 / 有序列表 / 左对齐 / 居中 / 插入链接 / 插入图片 / 分割线 / 清除格式 / 撤销 / 重做
+- [x] 封面图与正文图片上传：前端读文件转 base64 → `POST /api/v1/admin/media` → 图片字节存 PostgreSQL（`media_files` BYTEA），公开读 `/media/:id`（长缓存 + nosniff）
+- [x] 摘要支持「从正文提取」一键生成；留空时保存自动截取正文开头 120 字
+- [x] 正文预览（展开 / 收起），HTML 源码折叠区可手工改（无 JS 时仍可编辑）
+- [x] **正文入库前一律白名单净化**（`app/src/util/sanitize.ts`）：标签 / 属性 / style 声明 / URL 协议全白名单，事件处理器全剥，`javascript:` `data:` 拦截，`target=_blank` 自动补 `rel="noopener noreferrer nofollow"`；读取渲染时再兜底净化一次（ADR-036）
+- [x] 顺带修掉两个表单 bug：栏目选「未分类」（提交空值）会被 zod 判为非法导致整页 400；新建校验失败时表单会 POST 到 `/admin/articles/undefined/update`
+
+**C. 后台重设计：左侧模块侧边栏（用户要求 3）**
+
+- [x] 后台改为两栏：左侧固定侧边栏 + 右侧内容区（`admin-shell` 栅格，1280px 下侧栏 228px / 内容区 994px）
+- [x] 侧边栏按「工作台 / 内容管理 / 系统管理 / 站点」四组归类，当前模块高亮
+- [x] **导航结构集中在 `app/src/routes/admin-nav.ts`**（`buildAdminNav`），模板只负责渲染；以后加后台模块只改这一个文件
+- [x] 条目按权限自动隐藏（viewer 看不到「用户与角色」）；窄屏 ≤860px 退化为单列置顶
+- [x] 内容列表加封面缩略图
+
+**D. 数据与迁移**
+
+- [x] 迁移 `005_editor.sql`：`media_files` 表 + `articles` 新增 `cover_media_id` / `content_format` / `digest` / `view_count` + 正文长度约束 + （栏目, 状态, 发布时间）索引
+- [x] 文章仓储写入路径统一净化正文、缺省自动生成摘要，读取路径兜底净化
+
+**E. 测试与验证**
+
+- [x] 容器内 `npm run typecheck` 通过；`npm test` **132 项全部通过**（新增 `sanitize.test.ts` 18 项、`editor.test.ts` 6 项）
+- [x] 浏览器实测：登录 → 后台概览（侧边栏 4 组 8 个入口）→ 新建内容页（工具栏 19 个按钮，封面 / 摘要 / 栏目 / 预览齐备）
+- [x] 浏览器实测编辑器功能：输入正文 → 全选 → 加粗（`<b>`）→ 斜体（`<i>`）→ 引用（`<blockquote>`）→ 无序列表（`<ul><li>`）→ 摘要自动提取 → 预览展开；隐藏源码框同步为 `<b><i>…</i></b>`
+- [x] `APP_VERSION` 0.2.1 → **0.3.0**（`.env.example` 同步）
+- [x] 新增 ADR：**ADR-036**（富文本编辑器 + HTML 白名单净化）、**ADR-037**（后台左侧模块导航）
+
+**F. 交接**
+
+- [x] 生成 `README/handoff.json`（本轮用户明确要求「下一阶段转由其他 AI 接手」）
+
 ### 阶段 2 实测记录（累计）
 
 | 项 | 结果 |
@@ -206,8 +249,8 @@
 |---|---|
 | `README/README.md` | 协作协议（AI 必读） |
 | `README/status.md` | 本文件 |
-| `README/decisions.md` | ADR 决策记录（ADR-001 ~ ADR-035） |
-| `README/handoff.json` | 交接协议（切换 AI 时生成，当前不存在） |
+| `README/decisions.md` | ADR 决策记录（ADR-001 ~ ADR-037） |
+| `README/handoff.json` | 交接协议（**本轮已生成**，下一阶段 AI 接手必读） |
 | `docs/架构设计-v1.md` | 架构设计与承载能力评估（已按 ADR-018/022/023 加注修订） |
 | `docker-compose.yml` | 四容器编排，本地与服务器共用（app 指向 **dev** 目标） |
 | `docker-compose.prod.yml` | **生产覆盖配置**，app 改用 `runtime` 目标；上线必须叠加使用 |
@@ -217,13 +260,17 @@
 | `app/src/routes/` | `api.ts`（JSON API）+ `pages.ts`（SSR 页面）+ `auth.ts` / `content.ts` / `admin.ts` / `admin-pages*.ts`（阶段 3） |
 | `app/src/auth/` | `password.ts`（scrypt）、`session.ts`（Redis 会话）、`rbac.ts`（角色权限）、`guard.ts`（鉴权守卫）、`csrf.ts`、`bootstrap.ts`（建管理员） |
 | `app/src/repositories/articles.ts` | 内容读取与审核状态流转 |
-| `app/views/admin/` | 后台管理系统模板（layout / foot / index / articles / article-form / users） |
+| `app/views/admin/` | 后台管理系统模板（layout / foot / **sidebar** / index / articles / article-form / users） |
 | `app/src/import/` | `normalize.ts`（含 `yearOfCode`、`bigramsOf`）、`parser.ts`、`grouping.ts`、`pipeline.ts` |
 | `app/views/` | EJS 模板（partials / index / search / regulations / detail / error） |
 | `app/public/static/app.css` | 站点样式（改动须同时提升 `APP_VERSION`） |
-| `app/migrations/` | `001_standards.sql` / `002_core.sql` / `003_search_bigrams.sql` / **`004_stage3.sql`** |
-| `app/tests/` | normalize / import-counts / present / repo-db / pages / **auth** / **content**（共 108 项） |
+| `app/migrations/` | `001_standards.sql` / `002_core.sql` / `003_search_bigrams.sql` / `004_stage3.sql` / **`005_editor.sql`** |
+| `app/tests/` | normalize / import-counts / present / repo-db / pages / auth / content / **sanitize** / **editor**（共 132 项） |
 | `app/public/static/app.js` | 轻量脚本：空检索拦截（ADR-035） |
+| `app/public/static/editor.js` | 后台内容编辑器脚本：工具栏 / 封面与正文图片上传 / 摘要提取 / 预览（ADR-036） |
+| `app/src/util/sanitize.ts` | 富文本 HTML 白名单净化器（写前净化 + 读前兜底，ADR-036） |
+| `app/src/repositories/media.ts` + `app/src/routes/media.ts` | 图片存取与 `/media/:id` 公开读取（ADR-036） |
+| `app/src/routes/admin-nav.ts` | 后台左侧模块导航结构定义（ADR-037） |
 | `scripts/dedup_standards.py` | Excel 离线复核工具（**不是导入路径**） |
 | `data/规范标准汇总总表_原始.xlsx` | 原始数据源（只读，容器内挂载为 `/data`） |
 | `规范标准汇总总表_去重版.xlsx` | 阶段 0 去重副本（仅供人工比对） |
@@ -234,7 +281,7 @@
 
 详见 `README/decisions.md`：
 
-ADR-001 单体架构 ｜ ADR-002 PostgreSQL 一库多用 ｜ ADR-003 CDN 必选 ｜ ADR-004 不提供全文 ｜ ADR-005 账号密码注册 ｜ ADR-006 一期取消变更提醒 ｜ ADR-007 法规文件独立板块 ｜ ADR-008 私有字段不入库 ｜ ADR-009 组合唯一键 ｜ ADR-010 状态冲突不裁决（约束由 ADR-018 修订） ｜ ADR-011 Node.js+TS ｜ ADR-012 Excel 样式容错（由 ADR-019 修订） ｜ ADR-013 去重不剥离版本后缀 ｜ ADR-014 状态归一化 ｜ ADR-015 机构归一化 ｜ ADR-016 协作协议与 Git ｜ ADR-017 全流程 Docker 化 ｜ ADR-018 主表一条 + 溯源表全保留 ｜ ADR-019 xlsx@0.18.5 解析器选型 ｜ ADR-020 标准号正则允许数字前缀 ｜ ADR-021 不引入 ORM + CommonJS ｜ ADR-022 Fastify SSR + EJS（不引入 Nuxt/Next） ｜ ADR-023 检索用 pg_trgm + 子串匹配（已由 ADR-027 补充） ｜ ADR-024 静态资源 nginx 直出 + 版本参数 ｜ ADR-025 生产部署必须叠加 docker-compose.prod.yml ｜ **ADR-026 替代关系方向按发布年份判定** ｜ **ADR-027 中文召回用二元组 + GIN 索引，不自建 zhparser 镜像** ｜ **ADR-028 溯源链用服务端递归 CTE，不引入图表库** ｜ **ADR-029 EJS 嵌套 include 用相对当前模板目录的路径** ｜ **ADR-030 筛选区按维度折叠 + 侧栏吸顶内部滚动** ｜ **ADR-031 会话存 Redis + scrypt 密码哈希** ｜ **ADR-032 密码找回 = 管理员重置** ｜ **ADR-033 内容审核状态机** ｜ **ADR-034 后台用原生表单不用前端框架** ｜ **ADR-035 空检索前端拦截 / 服务端保留浏览入口**
+ADR-001 单体架构 ｜ ADR-002 PostgreSQL 一库多用 ｜ ADR-003 CDN 必选 ｜ ADR-004 不提供全文 ｜ ADR-005 账号密码注册 ｜ ADR-006 一期取消变更提醒 ｜ ADR-007 法规文件独立板块 ｜ ADR-008 私有字段不入库 ｜ ADR-009 组合唯一键 ｜ ADR-010 状态冲突不裁决（约束由 ADR-018 修订） ｜ ADR-011 Node.js+TS ｜ ADR-012 Excel 样式容错（由 ADR-019 修订） ｜ ADR-013 去重不剥离版本后缀 ｜ ADR-014 状态归一化 ｜ ADR-015 机构归一化 ｜ ADR-016 协作协议与 Git ｜ ADR-017 全流程 Docker 化 ｜ ADR-018 主表一条 + 溯源表全保留 ｜ ADR-019 xlsx@0.18.5 解析器选型 ｜ ADR-020 标准号正则允许数字前缀 ｜ ADR-021 不引入 ORM + CommonJS ｜ ADR-022 Fastify SSR + EJS（不引入 Nuxt/Next） ｜ ADR-023 检索用 pg_trgm + 子串匹配（已由 ADR-027 补充） ｜ ADR-024 静态资源 nginx 直出 + 版本参数 ｜ ADR-025 生产部署必须叠加 docker-compose.prod.yml ｜ **ADR-026 替代关系方向按发布年份判定** ｜ **ADR-027 中文召回用二元组 + GIN 索引，不自建 zhparser 镜像** ｜ **ADR-028 溯源链用服务端递归 CTE，不引入图表库** ｜ **ADR-029 EJS 嵌套 include 用相对当前模板目录的路径** ｜ **ADR-030 筛选区按维度折叠 + 侧栏吸顶内部滚动** ｜ **ADR-031 会话存 Redis + scrypt 密码哈希** ｜ **ADR-032 密码找回 = 管理员重置** ｜ **ADR-033 内容审核状态机** ｜ **ADR-034 后台用原生表单不用前端框架** ｜ **ADR-035 空检索前端拦截 / 服务端保留浏览入口** ｜ **ADR-036 富文本编辑器 + HTML 白名单净化（不引入第三方编辑器库）** ｜ **ADR-037 后台左侧模块侧边栏导航（结构集中在 admin-nav.ts）**
 
 ---
 

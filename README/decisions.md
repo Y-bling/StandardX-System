@@ -482,6 +482,52 @@
 
 ---
 
+## ADR-036 富文本编辑器自研 + 服务端 HTML 白名单净化
+
+- **背景**：阶段 3 的内容发布（规范解读 / 蒸馏总结）需要像微信公众号一样写文章——大标题、封面图、摘要、加粗 / 引用 / 列表 / 居中等排版、正文插图、发布前预览。原来的后台「新建内容」是一个普通 `textarea` 表单，不符合业务；且后台内容将来会公开给读者，富文本若不净化就是存储型 XSS 入口。
+- **决策**：
+  1. 后台新建 / 编辑内容页重写为公众号式编辑器：左侧正文画布（大标题输入 + 格式工具栏 + `contenteditable` 正文 + 字数统计 + 保存栏），右侧属性栏（封面图上传、摘要、栏目）；工具栏用浏览器原生 `document.execCommand`，共 19 个动作；
+  2. 封面图与正文插图：前端读文件转 base64 → `POST /api/v1/admin/media` → 图片字节存 PostgreSQL（`media_files.content BYTEA`），公开读 `/media/:id`（`immutable` 长缓存 + `nosniff`），单图上限 2MB；
+  3. **正文入库前一律经自研白名单净化器**（`app/src/util/sanitize.ts`）过滤，**读取渲染时再兜底净化一次**；
+  4. 净化规则：标签白名单（`p/br/span/div/h1-h4/strong/b/em/i/u/s/del/strike/blockquote/pre/code/ul/ol/li/a/img/hr/figcaption/figure`）；`script/style/iframe/object/embed/noscript/template/svg/math` 连内容丢弃；事件处理器（`on*`）全剥；`href`/`src` 只放行 `http(s):/mailto:/相对路径/#锚点`（`javascript:`、`data:` 拦截）；`style` 只保留 `color/background-color/font-weight/font-style/font-size/text-decoration/text-align/line-height` 且剔除 `url()` / `expression`；外链 `target=_blank` 自动补 `rel="noopener noreferrer nofollow"`。
+- **理由**：
+  - 编辑器是**后台内部工具**（每天几十次编辑量），不需要专业编辑器的排版能力；而 UEditor / TinyMCE / Quill 会引入构建链、外部依赖与自带 XSS 面，与 ADR-034「不引入前端框架与构建链」直接冲突；
+  - `execCommand` 虽已被 W3C 废弃，但 Chrome / Edge 支持完整，足以覆盖排版动作；正文内容最终以 HTML 存储，能力对等；
+  - 图片存库而非磁盘：容器重建不丢图、免去额外卷与清理策略，2C4G 机器上 2MB 上限的图片量级完全可承受；
+  - 净化**必须放服务端**：客户端净化只是体验，服务端净化才是安全边界（存储型 XSS 的根因是入库内容不可信）。
+- **被否方案**：
+  - ~~引入 UEditor / TinyMCE / Quill / ProseMirror~~ —— 引入构建链与第三方依赖，与 ADR-021 / ADR-034 冲突，且自带 XSS 面；
+  - ~~图片存本地磁盘 + nginx 直出~~ —— 容器重建即丢图，还要额外挂载卷与清理策略；
+  - ~~base64 直接塞进正文字段~~ —— 体积翻倍，列表查询会带出大字段；
+  - ~~Markdown 编辑器（marked 等）~~ —— 表达不了公众号常见的加粗 / 居中 / 颜色排版，且与「所见即所得」的公众号心智不符；
+  - ~~只做前端净化~~ —— 绕开前端直接 POST 就能写入恶意 HTML。
+- **约束**：编辑器输出永远视为不可信输入；净化器必须白名单化而不是黑名单化；正文长度 DB 层兜底 ≤ 2,000,000 字符；图片只允许 PNG / JPEG / WebP / GIF。
+- **影响**：新增 `app/src/util/sanitize.ts`（净化器 + `htmlToText` + `excerptOf`）、`app/src/repositories/media.ts`、`app/src/routes/media.ts`、`app/public/static/editor.js`、迁移 `005_editor.sql`（`media_files` 表 + `articles.cover_media_id/digest/content_format/view_count`）；文章仓储写入路径统一净化并自动生成摘要；新增测试 `sanitize.test.ts`（18 项）与 `editor.test.ts`（6 项）。
+
+## ADR-037 后台管理采用左侧模块侧边栏，导航结构集中定义
+
+- **背景**：用户明确要求「后台管理需要重新设计，把模块放在左侧做一个侧边栏，方便以后归类、增加后台管理系统的功能」。此前后台导航在顶栏，「后台 / 内容 / 用户」三个入口平铺，既没有归类，也没有为后续模块（规范导入、数据字典、变更历史、审计日志等）留位置。
+- **决策**：
+  1. 后台整体改为两栏布局：左侧固定侧边栏 + 右侧内容区（`admin-shell` 栅格，1280px 下侧栏 228px）；
+  2. 侧边栏按「**工作台 / 内容管理 / 系统管理 / 站点**」四组归类，当前所在模块高亮；
+  3. **导航结构集中定义在 `app/src/routes/admin-nav.ts` 的 `buildAdminNav()`**（分组、条目、权限要求全部在一处），模板只负责渲染；
+  4. 每个条目声明所需权限，按当前账号权限自动隐藏（无权就不出现，而不是点进去才 403）；
+  5. 新增后台模块时**只改 `admin-nav.ts` 一个文件**。
+- **理由**：
+  - 分组侧边栏是内容型后台的通用形态，能承载后续持续新增的模块——这正是用户要的「方便以后归类、增加功能」；
+  - 结构抽到一处，避免在 N 个模板里各写一份导航，新增模块不必逐页修改；
+  - 权限驱动的可见性避免「入口可见但进去 403」的体验；
+  - 侧边栏自身 `sticky` + 内部滚动，导航再多也不会把内容区推得很长。
+- **被否方案**：
+  - ~~继续用顶栏导航~~ —— 入口一多就平铺不下、无法归类，正是用户要解决的问题；
+  - ~~每个页面各自写侧边栏~~ —— N 个模板重复，后续加模块要改 N 处；
+  - ~~引入现成后台框架 / Admin 模板~~ —— 与 ADR-022 / ADR-034 一致，不引入前端框架与构建链；
+  - ~~侧边栏做成可拖拽的自定义布局~~ —— 需要持久化每个用户的布局配置，一期收益低、复杂度高。
+- **约束**：不引入前端框架与构建链；窄屏（≤860px）侧边栏退化为单列置顶、内容优先；窄屏下内容区必须仍能正常阅读与操作。
+- **影响**：新增 `app/src/routes/admin-nav.ts`、`app/views/admin/sidebar.ejs`；`views/admin/layout.ejs` 与 `foot.ejs` 改为 `admin-shell` 两栏结构；`adminCommon()` 注入 `nav` 并按页面传 `navKey` 决定高亮；样式追加到 `app/public/static/app.css`（同时提升 `APP_VERSION`）。
+
+---
+
 ## ADR 模板（复制此段追加到文末）
 
 ```markdown
