@@ -1,0 +1,39 @@
+<%- include("layout") %>
+
+<div class="admin-toolbar">
+  <ul class="facet-chips">
+    <li><a class="<%= !status ? "on" : "" %>" href="/admin/articles">全部</a></li>
+    <% ["draft", "pending", "published", "offline"].forEach(function (s) { %>
+    <li><a class="<%= status === s ? "on" : "" %>" href="/admin/articles?status=<%= s %>"><%= statusLabel[s] %></a></li>
+    <% }); %>
+  </ul>
+  <% if (canCreate) { %>
+  <a class="btn-primary" href="/admin/articles/new">新建内容</a>
+  <% } %>
+</div>
+
+<section class="panel">
+  <% if (result.items.length === 0) { %>
+  <p class="empty">这个状态下还没有内容。</p>
+  <% } else { %>
+  <table class="grid">
+    <thead>
+      <tr><th>#</th><th>标题</th><th>栏目</th><th>状态</th><th>作者</th><th>更新</th></tr>
+    </thead>
+    <tbody>
+    <% result.items.forEach(function (a, i) { %>
+      <tr>
+        <td><%= (page - 1) * 20 + i + 1 %></td>
+        <td class="name-cell"><a href="/admin/articles/<%= a.id %>"><%= a.title %></a></td>
+        <td><%= a.categoryName || "—" %></td>
+        <td><span class="badge st-<%= a.status %>"><%= statusLabel[a.status] %></span></td>
+        <td><%= a.authorName || "—" %></td>
+        <td><%= a.updatedAt %></td>
+      </tr>
+    <% }); %>
+    </tbody>
+  </table>
+  <% } %>
+</section>
+
+<%- include("foot") %>

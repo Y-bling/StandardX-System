@@ -15,7 +15,9 @@
     "migrate": "tsx src/db/migrate.ts",
     "import:standards": "tsx src/import/cli.ts",
     "migrate:prod": "node dist/db/migrate.js",
-    "import:standards:prod": "node dist/import/cli.js"
+    "import:standards:prod": "node dist/import/cli.js",
+    "create-admin": "tsx src/auth/bootstrap.ts",
+    "create-admin:prod": "node dist/auth/bootstrap.js"
   },
   "dependencies": {
     "ejs": "^7.0.2",

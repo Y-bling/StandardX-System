@@ -1,0 +1,12 @@
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>StandardX 后台管理系统 · <%= user.username %> · 角色 <%= user.roles.map(function (r) { return roleLabel[r] || r; }).join("、") %></p>
+    <form method="post" action="/admin/logout" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button type="submit" class="btn-secondary">退出登录</button>
+    </form>
+  </div>
+</footer>
+</body>
+</html>

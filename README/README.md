@@ -63,7 +63,7 @@ StandardX —— 面向工程建设 / 电力行业的规范标准查询平台（
 |---|---|
 | `README/README.md` | 本协作协议（AI 必读） |
 | `README/status.md` | 全局进度看板，每次会话结束前必须更新 |
-| `README/decisions.md` | 架构与技术决策记录（ADR-001 ~ ADR-030） |
+| `README/decisions.md` | 架构与技术决策记录（ADR-001 ~ ADR-035） |
 | `README/handoff.json` | 任务交接协议，仅在切换 AI 时生成 |
 | `README/handoff.template.json` | 交接协议模板 |
 | `docs/架构设计-v1.md` | 完整架构设计与服务器承载能力评估 |
@@ -72,8 +72,10 @@ StandardX —— 面向工程建设 / 电力行业的规范标准查询平台（
 | `规范标准汇总总表_去重版.xlsx` | 阶段 0 去重副本，仅供人工比对（**网站导入从 `data/` 原始文件读入**） |
 | `docker-compose.yml` | 四容器编排，本地 Windows 与服务器 Ubuntu 共用（ADR-017） |
 | `app/` | 后端工程：TS / Fastify / 迁移 / 导入管线 / 测试 |
+| `app/src/auth/` | 认证与权限：scrypt 密码、Redis 会话、RBAC、CSRF、建管理员脚本 |
 | `app/views/` | EJS 模板（SSR 页面与 partials） |
-| `app/migrations/` | 数据库迁移（`001_standards` / `002_core` / `003_search_bigrams`） |
+| `app/views/admin/` | 后台管理系统模板 |
+| `app/migrations/` | 数据库迁移（`001_standards` / `002_core` / `003_search_bigrams` / `004_stage3`） |
 
 ---
 
@@ -94,6 +96,10 @@ StandardX —— 面向工程建设 / 电力行业的规范标准查询平台（
 | 唯一键 | `(规范化标准号, 规范化标准名称)`，不设标准号唯一索引 |
 | 数据裁决 | 状态真冲突**不做自动裁决**，保留原始多行，前台标注"状态待确认" |
 | 授权 | 注册为账号 + 密码，不采集手机号 / 邮箱 |
+| 密码找回 | **由管理员在后台管理系统重置**（ADR-032）；用户自助改密码须校验原密码 |
+| 会话 | 存 Redis，Cookie 只放会话 id；密码哈希用 Node 内置 scrypt（ADR-031） |
+| 内容审核 | 固定状态机 `draft → pending → published / offline`，草稿不能直接发布（ADR-033） |
+| 后台技术 | Fastify SSR + EJS + 浏览器原生表单，**不引入前端框架与构建链**（ADR-034） |
 | 一期范围 | **不做变更提醒推送**（只保留变更历史） |
 
 ---
@@ -120,6 +126,7 @@ StandardX —— 面向工程建设 / 电力行业的规范标准查询平台（
 ## 8. Git 约定
 
 - 主分支：`main`；每次会话结束前提交并推送。
+- **首个超级管理员用命令创建**：`docker compose exec -T app npm run create-admin -- <用户名> [密码]`（注册流程只给只读角色，无自助提权通道）。
 - 提交信息格式：`<类型>(<范围>): <说明>`，类型用 feat / fix / docs / chore / data / refactor。
 - 不提交：`.env`、凭据、`node_modules/`、构建产物、临时文件。
 - 不强推、不改写已推送历史；确需回滚用 `git revert`。

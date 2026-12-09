@@ -1,0 +1,48 @@
+<%- include("layout") %>
+
+<% if (message) { %><p class="form-ok" role="status"><%= message %></p><% } %>
+
+<section class="panel">
+  <% if (users.length === 0) { %>
+  <p class="empty">还没有注册用户。</p>
+  <% } else { %>
+  <ul class="user-cards">
+  <% users.forEach(function (u) { %>
+    <li class="user-card">
+      <div class="user-card-head">
+        <span class="name-cell"><%= u.username %></span>
+        <span class="muted"><%= u.nickname || "无昵称" %></span>
+        <span class="badge st-<%= u.status === "active" ? "current" : "muted" %>"><%= u.status === "active" ? "正常" : (u.status === "disabled" ? "已停用" : "待启用") %></span>
+      </div>
+      <div class="user-card-body">
+        <form method="post" action="/admin/users/<%= u.id %>/roles" class="admin-form role-form">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <span class="role-label">角色</span>
+          <div class="role-options">
+          <% ["super_admin", "reviewer", "editor", "viewer"].forEach(function (r) { %>
+            <label class="checkbox"><input type="checkbox" name="roles" value="<%= r %>" <%= u.roles.indexOf(r) >= 0 ? "checked" : "" %>> <%= roleLabel[r] %></label>
+          <% }); %>
+          </div>
+          <button type="submit" class="btn-secondary">保存角色</button>
+        </form>
+        <div class="user-card-actions">
+          <form method="post" action="/admin/users/<%= u.id %>/status" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="status" value="<%= u.status === "active" ? "disabled" : "active" %>">
+            <button type="submit" class="btn-secondary"><%= u.status === "active" ? "停用账号" : "启用账号" %></button>
+          </form>
+          <form method="post" action="/admin/users/<%= u.id %>/reset-password" class="admin-form reset-form">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="password" name="newPassword" placeholder="新密码（至少 8 位，含字母和数字）" minlength="8" required>
+            <input type="text" name="note" placeholder="备注（可选，如「用户申请重置」）">
+            <button type="submit" class="btn-secondary">重置密码</button>
+          </form>
+        </div>
+      </div>
+    </li>
+  <% }); %>
+  </ul>
+  <% } %>
+</section>
+
+<%- include("foot") %>

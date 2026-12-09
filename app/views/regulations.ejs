@@ -2,10 +2,11 @@
 <section class="panel">
   <h1 class="page-title">法规文件</h1>
   <p class="lead">法律、行政法规、部门规章、规范性文件与公示公告，独立于技术标准检索。</p>
-  <form class="search-form" action="<%= base %>" method="get">
+  <form class="search-form" action="<%= base %>" method="get" data-require-query>
     <input type="search" name="q" value="<%= query.q || '' %>" placeholder="名称或文号" autocomplete="off">
     <button type="submit">检索</button>
   </form>
+  <p class="form-error" role="alert" hidden>请输入名称或文号后再检索。</p>
   <p class="summary">
     共 <strong><%= result.total %></strong> 条<% if (query.q) { %> · 关键词「<%= query.q %>」<% } %><% if (query.domain) { %> · 类别「<%= query.domain %>」<% } %>
     <a class="clear" href="<%= base %>">清除全部</a>

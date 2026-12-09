@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/static/app.css?v=<%= assetVersion %>">
+</head>
+<body class="admin-body">
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/">Standard<span>X</span></a>
+    <nav class="site-nav">
+      <a href="/admin">后台</a>
+      <% if (canReadContent !== false) { %><a href="/admin/articles">内容</a><% } %>
+      <% if (canManageUsers) { %><a href="/admin/users">用户</a><% } %>
+      <a href="/search">返回站点</a>
+    </nav>
+    <span class="admin-user"><%= user.username %></span>
+  </div>
+</header>
+<main class="wrap">
+<h1 class="page-title"><%= heading %></h1>

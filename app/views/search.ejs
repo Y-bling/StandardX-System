@@ -1,9 +1,10 @@
 <%- include('partials/head') %>
 <section class="panel">
-  <form class="search-form" action="<%= base %>" method="get">
+  <form class="search-form" action="<%= base %>" method="get" data-require-query>
     <input type="search" name="q" value="<%= query.q || '' %>" placeholder="标准号或名称" autocomplete="off">
     <button type="submit">检索</button>
   </form>
+  <p class="form-error" role="alert" hidden>请输入标准号或名称后再检索。</p>
   <p class="summary">
     共 <strong><%= result.total %></strong> 条<% if (query.q) { %> · 关键词「<%= query.q %>」<% } %><% if (query.status) { %> · 状态「<%= query.status %>」<% } %><% if (query.domain) { %> · 领域「<%= query.domain %>」<% } %><% if (query.category) { %> · 类别「<%= query.category %>」<% } %><% if (query.body) { %> · 机构「<%= bodyName %>」<% } %>
     <a class="clear" href="<%= base %>">清除全部</a>

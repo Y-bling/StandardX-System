@@ -1,0 +1,59 @@
+<%- include("layout") %>
+
+<% if (!canReadContent) { %>
+<section class="panel">
+  <p>当前账号为只读身份，没有内容管理权限。管理员可在「用户」页为你分配角色。</p>
+  <p class="hint">可用操作：查看站点数据、自助修改密码。</p>
+</section>
+<% } else { %>
+<section class="admin-cards">
+  <a class="admin-card" href="/admin/articles?status=pending">
+    <span class="num"><%= pending.total %></span><span class="label">待审核</span>
+  </a>
+  <a class="admin-card" href="/admin/articles?status=published">
+    <span class="num"><%= published.total %></span><span class="label">已发布</span>
+  </a>
+  <a class="admin-card" href="/admin/articles">
+    <span class="num"><%= categories.length %></span><span class="label">内容栏目</span>
+  </a>
+  <% if (canManageUsers) { %>
+  <a class="admin-card" href="/admin/users">
+    <span class="num"><%= userCount %></span><span class="label">注册用户</span>
+  </a>
+  <% } %>
+</section>
+
+<section class="panel">
+  <h2>待审核内容</h2>
+  <% if (pending.items.length === 0) { %>
+  <p class="empty">暂无待审核内容。</p>
+  <% } else { %>
+  <ul class="admin-list">
+  <% pending.items.forEach(function (a) { %>
+    <li>
+      <a href="/admin/articles/<%= a.id %>"><%= a.title %></a>
+      <span class="muted"><%= a.authorName || "—" %> · <%= a.updatedAt %></span>
+    </li>
+  <% }); %>
+  </ul>
+  <% } %>
+</section>
+
+<section class="panel">
+  <h2>最新发布</h2>
+  <% if (published.items.length === 0) { %>
+  <p class="empty">还没有已发布的内容。</p>
+  <% } else { %>
+  <ul class="admin-list">
+  <% published.items.forEach(function (a) { %>
+    <li>
+      <a href="/admin/articles/<%= a.id %>"><%= a.title %></a>
+      <span class="muted"><%= a.categoryName || "未分类" %> · <%= a.publishedAt || "—" %></span>
+    </li>
+  <% }); %>
+  </ul>
+  <% } %>
+</section>
+<% } %>
+
+<%- include("foot") %>

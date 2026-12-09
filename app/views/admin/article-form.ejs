@@ -1,0 +1,74 @@
+<%- include("layout") %>
+
+<% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+
+<section class="panel">
+  <% if (article) { %>
+  <form method="post" action="/admin/articles/<%= article.id %>/update" class="admin-form">
+  <% } else { %>
+  <form method="post" action="/admin/articles" class="admin-form">
+  <% } %>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>标题<input type="text" name="title" maxlength="200" value="<%= article ? article.title : "" %>" required></label>
+    <label>摘要<textarea name="summary" rows="2" maxlength="500"><%= article && article.summary ? article.summary : "" %></textarea></label>
+    <label>正文<textarea name="content" rows="16" required><%= article ? article.content : "" %></textarea></label>
+    <label>栏目
+      <select name="categoryId">
+        <option value="">未分类</option>
+        <% categories.forEach(function (c) { %>
+        <option value="<%= c.id %>" <%= article && article.categoryId === c.id ? "selected" : "" %>><%= c.name %></option>
+        <% }); %>
+      </select>
+    </label>
+    <div class="admin-actions">
+      <button type="submit">保存</button>
+      <a class="btn-secondary" href="/admin/articles">返回列表</a>
+    </div>
+  </form>
+</section>
+
+<% if (article) { %>
+<section class="panel">
+  <h2>状态与审核</h2>
+  <p class="admin-status">当前状态：<span class="badge st-<%= article.status %>"><%= statusLabel[article.status] %></span></p>
+  <% if (article.status === "draft" || article.status === "offline") { %>
+  <div class="admin-actions">
+    <% if (canSubmit) { %>
+    <form method="post" action="/admin/articles/<%= article.id %>/transition" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="action" value="submit">
+      <button type="submit" class="btn-secondary">提交审核</button>
+    </form>
+    <% } %>
+  </div>
+  <% } %>
+  <% if (article.status === "pending" && canReview) { %>
+  <form method="post" action="/admin/articles/<%= article.id %>/transition" class="admin-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>审核意见<textarea name="comment" rows="2"></textarea></label>
+    <div class="admin-actions">
+      <button type="submit" name="action" value="approve">审核通过并发布</button>
+      <button type="submit" name="action" value="reject" class="btn-secondary">驳回</button>
+    </div>
+  </form>
+  <% } %>
+  <% if (article.status === "published" && canOffline) { %>
+  <form method="post" action="/admin/articles/<%= article.id %>/transition" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="action" value="offline">
+    <button type="submit" class="btn-secondary">下线</button>
+  </form>
+  <% } %>
+
+  <% if (logs && logs.length) { %>
+  <h3>审核记录</h3>
+  <ul class="admin-list">
+  <% logs.forEach(function (l) { %>
+    <li><span class="muted"><%= l.createdAt %></span> <%= l.action %> <%= l.reviewerName || "—" %><% if (l.comment) { %>：<%= l.comment %><% } %></li>
+  <% }); %>
+  </ul>
+  <% } %>
+</section>
+<% } %>
+
+<%- include("foot") %>

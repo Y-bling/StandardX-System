@@ -2,7 +2,12 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import Redis from 'ioredis';
 import { config } from './config';
 import { pool } from './db/pool';
+import { registerCsrfGuard } from './auth/csrf';
+import { registerAdminRoutes } from './routes/admin';
+import { registerAdminPageRoutes } from './routes/admin-pages';
 import { registerApiRoutes } from './routes/api';
+import { registerAuthRoutes } from './routes/auth';
+import { registerContentRoutes } from './routes/content';
 import { registerPageRoutes } from './routes/pages';
 
 export interface BuiltApp {
@@ -25,6 +30,28 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<BuiltAp
     maxRetriesPerRequest: 2,
     enableOfflineQueue: false,
   });
+
+  // 表单解析：后台管理系统的登录、注册、保存等都用浏览器原生表单提交（application/x-www-form-urlencoded）。
+  // Fastify 默认不解析该类型，这里用 Node 内置 URLSearchParams 实现，不引入 @fastify/formbody（ADR-021）。
+  app.addContentTypeParser(
+    'application/x-www-form-urlencoded',
+    { parseAs: 'string' },
+    (_request, body, done) => {
+      try {
+        const params = new URLSearchParams(body as string);
+        const parsed: Record<string, string | string[]> = {};
+        for (const [key, value] of params) {
+          const current = parsed[key];
+          if (current === undefined) parsed[key] = value;
+          else if (Array.isArray(current)) current.push(value);
+          else parsed[key] = [current, value];
+        }
+        done(null, parsed);
+      } catch (err) {
+        done(err as Error, undefined);
+      }
+    },
+  );
 
   redis.on('error', (err) => {
     app.log.error({ err }, '[redis] 连接异常');
@@ -61,7 +88,12 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<BuiltAp
     });
   });
 
+  await registerCsrfGuard(app);
   await registerApiRoutes(app);
+  await registerAuthRoutes(app);
+  await registerContentRoutes(app);
+  await registerAdminRoutes(app);
+  await registerAdminPageRoutes(app);
   await registerPageRoutes(app);
 
   return { app, redis };

@@ -96,6 +96,21 @@ describe('页面与接口冒烟', () => {
     expect(res.body).toContain('地基基础');
   });
 
+  it('检索框未输入时给出提示而不是跳到空结果页', async () => {
+    if (!ready || !built) return;
+    // 首页 / 检索页 / 法规页的检索表单都带 data-require-query 标记，
+    // 由前端脚本拦截空提交并显示 .form-error 提示（服务端仍保留 /search?q= 作为浏览入口）
+    for (const url of ['/', '/search?q=', '/regulations']) {
+      const res = await built.app.inject({ method: 'GET', url });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toContain('data-require-query');
+      expect(res.body).toContain('class="form-error"');
+    }
+    // 前端脚本必须被引入
+    const home = await built.app.inject({ method: 'GET', url: '/' });
+    expect(home.body).toContain('/static/app.js?v=');
+  });
+
   it('筛选区按维度折叠，只展开状态与其他板块', async () => {
     if (!ready || !built) return;
     const res = await built.app.inject({ method: 'GET', url: '/search?q=' });

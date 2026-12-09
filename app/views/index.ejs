@@ -2,13 +2,14 @@
 <section class="hero">
   <h1>规范标准查询</h1>
   <p class="lead">查一条规范是否现行、什么时候实施、被谁替代。</p>
-  <form class="search-form big" action="/search" method="get">
+  <form class="search-form big" action="/search" method="get" data-require-query>
     <input type="search" name="q" placeholder="输入标准号或名称，例如 GB 50790-2013、火力发电厂" autocomplete="off" autofocus>
     <div class="search-actions">
       <button type="submit">检索</button>
       <a class="btn-secondary" href="/search?q=">筛选</a>
     </div>
   </form>
+  <p class="form-error" role="alert" hidden>请输入标准号或名称后再检索。</p>
   <p class="hint">标准号与名称可混合检索，多个关键词用空格分隔；想按状态、专业领域、标准类别或发布机构浏览，点「筛选」。</p>
 </section>
 

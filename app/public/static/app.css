@@ -29,7 +29,10 @@ body {
 a { color: var(--brand); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+/* width: 100% 必须显式声明：body 是 column flex 容器，
+   .wrap 的 margin:0 auto 会让它收缩到内容宽度而不是撑满，
+   导致后台表单这类窄内容页面被挤成一条（实测 267px）。 */
+.wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 20px; }
 
 /* ---------- 顶栏 ---------- */
 .site-header {
@@ -59,7 +62,9 @@ a:hover { text-decoration: underline; }
 .site-nav a:hover { color: var(--brand); text-decoration: none; }
 
 /* ---------- 通用块 ---------- */
-main.wrap { padding-top: 24px; padding-bottom: 40px; flex: 1 0 auto; }
+/* main 在 body 的 column flex 容器里，flex-basis 会覆盖 width，
+   必须显式给 align-self: stretch 才能撑满整行 */
+main.wrap { padding-top: 24px; padding-bottom: 40px; flex: 1 0 auto; align-self: stretch; }
 
 .panel {
   background: var(--panel);
@@ -415,6 +420,128 @@ main.wrap { padding-top: 24px; padding-bottom: 40px; flex: 1 0 auto; }
   color: var(--muted);
 }
 .site-footer p { margin: 0 0 4px; }
+
+
+/* ---------- 表单错误提示 ---------- */
+.form-error {
+  color: #b3261e;
+  background: #fdecea;
+  border: 1px solid #f5c2c0;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.form-ok {
+  color: #1b5e20;
+  background: #e8f5e9;
+  border: 1px solid #b7dfb9;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+/* ---------- 后台管理系统 ---------- */
+.admin-body { background: #f4f6f9; }
+.admin-user {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.admin-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.admin-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-decoration: none;
+  color: var(--text);
+}
+.admin-card:hover { border-color: var(--brand); }
+.admin-card .num { font-size: 26px; font-weight: 700; color: var(--brand); }
+.admin-card .label { font-size: 13px; color: var(--muted); }
+.admin-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.admin-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+.admin-form label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
+.admin-form input[type="text"],
+.admin-form input[type="password"],
+.admin-form textarea,
+.admin-form select {
+  padding: 8px 10px;
+  border: 1px solid #cfd6de;
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: inherit;
+  background: #fff;
+  color: var(--text);
+}
+.admin-form textarea { resize: vertical; line-height: 1.7; }
+.admin-form label.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+}
+.admin-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.inline-form { display: inline-flex; gap: 8px; align-items: center; margin: 0; }
+.admin-list { list-style: none; margin: 0; padding: 0; }
+.admin-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.admin-list li:last-child { border-bottom: none; }
+.admin-status { font-size: 14px; }
+.admin-user-actions { display: flex; flex-direction: column; gap: 8px; }
+.user-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.user-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; background: #fff; }
+.user-card-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.user-card-head .name-cell { font-weight: 600; font-size: 15px; }
+.user-card-body { display: flex; flex-direction: column; gap: 12px; }
+.role-form { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; }
+.role-label { font-size: 13px; color: var(--muted); }
+.role-options { display: flex; gap: 12px; flex-wrap: wrap; }
+.user-card-actions { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+.reset-form { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; }
+.reset-form input[type="password"] { width: 240px; }
+.reset-form input[type="text"] { width: 180px; }
+.auth-wrap { max-width: 460px; margin: 60px auto; }
+.auth-panel h1 { margin-top: 0; }
+.btn-primary {
+  background: var(--brand);
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+@media (max-width: 860px) {
+  .admin-cards { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 520px) {
+  .admin-cards { grid-template-columns: 1fr; }
+}
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 860px) {
