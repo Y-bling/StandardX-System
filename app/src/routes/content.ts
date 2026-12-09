@@ -50,8 +50,11 @@ const listSchema = z.object({
 const articleSchema = z.object({
   title: z.string().trim().min(1, "请填写标题").max(200, "标题最多 200 字"),
   summary: z.string().trim().max(500).optional(),
+  digest: z.string().trim().max(300, "摘要最多 300 字").optional(),
   content: z.string().trim().min(1, "请填写正文"),
+  contentFormat: z.enum(["html", "plain"]).optional(),
   categoryId: z.coerce.number().int().positive().nullable().optional(),
+  coverMediaId: z.coerce.number().int().positive().nullable().optional(),
 });
 
 function slugify(title: string): string {
@@ -136,8 +139,11 @@ export async function registerContentRoutes(app: FastifyInstance): Promise<void>
       title: d.title,
       slug: slugify(d.title) + "-" + Math.random().toString(36).slice(2, 8),
       summary: d.summary || null,
+      digest: d.digest || null,
       content: d.content,
+      contentFormat: d.contentFormat ?? "html",
       categoryId: d.categoryId ?? null,
+      coverMediaId: d.coverMediaId ?? null,
       authorId: session.user.id,
     });
     return reply.code(201).send(envelope(request, { id }));
@@ -163,8 +169,11 @@ export async function registerContentRoutes(app: FastifyInstance): Promise<void>
       id,
       title: d.title,
       summary: d.summary || null,
+      digest: d.digest || null,
       content: d.content,
+      contentFormat: d.contentFormat ?? "html",
       categoryId: d.categoryId ?? null,
+      coverMediaId: d.coverMediaId ?? null,
     });
     return reply.send(envelope(request, { id }));
   });

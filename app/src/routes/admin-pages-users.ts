@@ -31,7 +31,7 @@ export function registerUserAdmin(app: FastifyInstance): void {
     return sendHtml(
       reply,
       renderView("admin/users", {
-        ...adminCommon(session, "用户管理 —— StandardX", "用户管理"),
+        ...adminCommon(session, "用户管理 —— StandardX", "用户管理", "users"),
         users,
         roleLabel,
         message: q.msg ?? null,

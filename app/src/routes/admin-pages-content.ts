@@ -29,11 +29,20 @@ import {
   statusLabel,
 } from './admin-shared';
 
+/** 表单里「未分类」「不设封面」提交的是空字符串，先归一成 undefined 再校验 */
+const optionalId = z.preprocess(
+  (v) => (v === "" || v === null || v === undefined ? undefined : v),
+  z.coerce.number().int().positive().optional(),
+);
+
 const articleBodySchema = z.object({
   title: z.string().trim().min(1, "请填写标题").max(200),
   summary: z.string().trim().max(500).optional(),
-  content: z.string().trim().min(1, "请填写正文"),
-  categoryId: z.coerce.number().int().positive().optional(),
+  digest: z.string().trim().max(300, "摘要最多 300 字").optional(),
+  content: z.string().trim().min(1, "请填写正文").max(2000000, "正文过长"),
+  contentFormat: z.enum(["html", "plain"]).optional(),
+  categoryId: optionalId,
+  coverMediaId: optionalId,
 });
 
 function slugify(title: string): string {
@@ -76,7 +85,7 @@ export function registerArticleAdmin(app: FastifyInstance): void {
     return sendHtml(
       reply,
       renderView("admin/articles", {
-        ...adminCommon(session, "内容管理 —— StandardX", "内容管理"),
+        ...adminCommon(session, "内容管理 —— StandardX", "内容管理", "articles"),
         result,
         categories,
         status,
@@ -101,12 +110,20 @@ export function registerArticleAdmin(app: FastifyInstance): void {
     return sendHtml(
       reply,
       renderView("admin/article-form", {
-        ...adminCommon(session, "新建内容 —— StandardX", "新建内容"),
-        article: null,
+        ...adminCommon(session, "新建内容 —— StandardX", "新建内容", "article-new"),
+        articleId: null,
+        formValues: {
+          title: "",
+          content: "",
+          digest: "",
+          coverMediaId: null,
+          categoryId: null,
+        },
         categories,
         logs: [],
         statusLabel,
         ...formFlags(session),
+        editor: true,
         error: null,
       }),
     );
@@ -132,12 +149,20 @@ export function registerArticleAdmin(app: FastifyInstance): void {
     return sendHtml(
       reply,
       renderView("admin/article-form", {
-        ...adminCommon(session, article.title + " —— StandardX", "编辑内容"),
-        article,
+        ...adminCommon(session, article.title + " —— StandardX", "编辑内容", "articles"),
+        articleId: article.id,
+        formValues: {
+          title: article.title,
+          content: article.content,
+          digest: article.digest ?? "",
+          coverMediaId: article.coverMediaId,
+          categoryId: article.categoryId,
+        },
         categories,
         logs,
         statusLabel,
         ...formFlags(session),
+        editor: true,
         error: null,
       }),
     );
@@ -160,17 +185,20 @@ export function registerArticleAdmin(app: FastifyInstance): void {
       return sendHtml(
         reply,
         renderView("admin/article-form", {
-          ...adminCommon(session, "新建内容 —— StandardX", "新建内容"),
-          article: {
+          ...adminCommon(session, "新建内容 —— StandardX", "新建内容", "article-new"),
+          articleId: null,
+          formValues: {
             title: String(body.title ?? ""),
-            summary: String(body.summary ?? ""),
             content: String(body.content ?? ""),
+            digest: String(body.digest ?? ""),
+            coverMediaId: Number(body.coverMediaId) || null,
             categoryId: Number(body.categoryId) || null,
           },
           categories,
           logs: [],
           statusLabel,
           ...formFlags(session),
+          editor: true,
           error: parsed.error.issues[0]?.message ?? "参数不合法",
         }),
         400,
@@ -181,8 +209,11 @@ export function registerArticleAdmin(app: FastifyInstance): void {
       title: d.title,
       slug: slugify(d.title) + "-" + Math.random().toString(36).slice(2, 8),
       summary: d.summary || null,
+      digest: d.digest || null,
       content: d.content,
+      contentFormat: d.contentFormat ?? "html",
       categoryId: d.categoryId ?? null,
+      coverMediaId: d.coverMediaId ?? null,
       authorId: session.user.id,
     });
     return reply.redirect("/admin/articles/" + id);
@@ -213,12 +244,20 @@ export function registerArticleAdmin(app: FastifyInstance): void {
       return sendHtml(
         reply,
         renderView("admin/article-form", {
-          ...adminCommon(session, existing.title + " —— StandardX", "编辑内容"),
-          article: { ...existing, ...body },
+          ...adminCommon(session, existing.title + " —— StandardX", "编辑内容", "articles"),
+          articleId: id,
+          formValues: {
+            title: String(body.title ?? existing.title),
+            content: String(body.content ?? existing.content),
+            digest: String(body.digest ?? existing.digest ?? ""),
+            coverMediaId: Number(body.coverMediaId) || existing.coverMediaId,
+            categoryId: Number(body.categoryId) || existing.categoryId,
+          },
           categories,
           logs: [],
           statusLabel,
           ...formFlags(session),
+          editor: true,
           error: parsed.error.issues[0]?.message ?? "参数不合法",
         }),
         400,
@@ -229,8 +268,11 @@ export function registerArticleAdmin(app: FastifyInstance): void {
       id,
       title: d.title,
       summary: d.summary || null,
+      digest: d.digest || null,
       content: d.content,
+      contentFormat: d.contentFormat ?? "html",
       categoryId: d.categoryId ?? null,
+      coverMediaId: d.coverMediaId ?? null,
     });
     return reply.redirect("/admin/articles/" + id);
   });

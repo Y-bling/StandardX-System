@@ -17,6 +17,7 @@ import {
 } from '../auth/rbac';
 import { config } from '../config';
 import { renderView } from '../views';
+import { buildAdminNav } from './admin-nav';
 
 const HTML = "text/html; charset=utf-8";
 
@@ -80,7 +81,12 @@ export function canViewContent(session: SessionData): boolean {
   ].some((p) => session.user.permissions.includes(p));
 }
 
-export function adminCommon(session: SessionData, title: string, heading: string) {
+export function adminCommon(
+  session: SessionData,
+  title: string,
+  heading: string,
+  navKey = 'overview',
+) {
   return {
     title,
     heading,
@@ -90,6 +96,7 @@ export function adminCommon(session: SessionData, title: string, heading: string
     roleLabel,
     canReadContent: canViewContent(session),
     canManageUsers: session.user.permissions.includes(PERM_USER_MANAGE),
+    nav: buildAdminNav(session.user.permissions, navKey),
   };
 }
 

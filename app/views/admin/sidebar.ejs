@@ -1,0 +1,12 @@
+<nav class="admin-nav" aria-label="后台模块导航">
+  <% nav.forEach(function (group) { %>
+  <div class="nav-group">
+    <p class="nav-group-title"><%= group.label %></p>
+    <ul class="nav-list">
+      <% group.items.forEach(function (item) { %>
+      <li><a class="<%= item.active ? "on" : "" %>" href="<%= item.href %>"><%= item.label %></a></li>
+      <% }); %>
+    </ul>
+  </div>
+  <% }); %>
+</nav>

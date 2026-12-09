@@ -573,3 +573,172 @@ main.wrap { padding-top: 24px; padding-bottom: 40px; flex: 1 0 auto; align-self:
   .panel { padding: 16px; }
   .kv th { width: 88px; }
 }
+
+
+/* ---------- 后台：左侧模块导航（ADR-037） ---------- */
+.admin-shell {
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  gap: 18px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 20px;
+  flex: 1 0 auto;
+  align-self: stretch;
+}
+.admin-side {
+  position: sticky;
+  top: 76px;
+  align-self: start;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 12px;
+}
+.admin-main { min-width: 0; }
+.nav-group { margin-bottom: 16px; }
+.nav-group:last-child { margin-bottom: 0; }
+.nav-group-title {
+  margin: 0 0 6px;
+  padding-left: 10px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+.nav-list { list-style: none; margin: 0; padding: 0; }
+.nav-list a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+}
+.nav-list a:hover { background: #eef3fb; color: var(--brand); text-decoration: none; }
+.nav-list a.on { background: var(--brand); color: #fff; }
+.admin-body .site-footer .wrap { max-width: 1280px; }
+
+/* ---------- 内容编辑器：公众号式发布（ADR-036） ---------- */
+.editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
+  align-items: start;
+}
+.editor-canvas { padding: 0; overflow: hidden; }
+.editor-title {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 20px 22px 14px;
+  font-size: 22px;
+  font-weight: 600;
+  font-family: inherit;
+  outline: none;
+  background: transparent;
+}
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #fafbfc;
+}
+.editor-toolbar button {
+  min-width: 32px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.editor-toolbar button:hover { border-color: var(--brand); color: var(--brand); }
+.tb-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; align-self: center; }
+.editor-body {
+  min-height: 420px;
+  padding: 20px 22px;
+  font-size: 15px;
+  line-height: 1.8;
+  outline: none;
+  word-break: break-word;
+}
+.editor-body:empty::before { content: attr(data-placeholder); color: var(--muted); }
+.editor-body img { max-width: 100%; height: auto; }
+.editor-body blockquote {
+  margin: 12px 0;
+  padding: 8px 14px;
+  border-left: 3px solid var(--brand);
+  background: #f6f8fb;
+  color: var(--muted);
+}
+.editor-source-box { border-top: 1px solid var(--line); padding: 10px 22px 14px; }
+.editor-source-box summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.editor-source {
+  width: 100%;
+  min-height: 180px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-family: ui-monospace, Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.editor-preview {
+  border-top: 1px solid var(--line);
+  padding: 20px 22px;
+  background: #fbfcfd;
+}
+.preview-title { margin: 0 0 12px; font-size: 20px; font-weight: 600; }
+.preview-body { font-size: 15px; line-height: 1.8; word-break: break-word; }
+.preview-body img { max-width: 100%; height: auto; }
+.editor-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+  background: #fafbfc;
+}
+.editor-spacer { flex: 1 0 auto; }
+.editor-count { font-size: 13px; }
+.cover-box {
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+  text-align: center;
+  background: #fbfcfd;
+}
+.cover-box img { max-width: 100%; border-radius: 6px; display: block; margin: 0 auto 8px; }
+.cover-box .hint { margin: 0; }
+.editor-side .panel { margin-bottom: 14px; }
+.editor-side .panel:last-child { margin-bottom: 0; }
+.editor-side textarea { min-height: 90px; }
+
+@media (max-width: 1080px) {
+  .editor-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 860px) {
+  .admin-shell { grid-template-columns: 1fr; }
+  .admin-side { position: static; max-height: none; overflow-y: visible; }
+}
+
+.cover-thumb {
+  width: 44px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 4px;
+  margin-right: 8px;
+  vertical-align: middle;
+  background: #f0f2f5;
+}

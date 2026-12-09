@@ -33,7 +33,7 @@ export function registerAdminOverview(app: FastifyInstance): void {
     return sendHtml(
       reply,
       renderView("admin/index", {
-        ...adminCommon(session, "后台概览 —— StandardX", "后台概览"),
+        ...adminCommon(session, "后台概览 —— StandardX", "后台概览", "overview"),
         pending,
         published,
         userCount: canManageUsers ? users.length : null,

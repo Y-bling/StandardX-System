@@ -24,7 +24,12 @@
     <% result.items.forEach(function (a, i) { %>
       <tr>
         <td><%= (page - 1) * 20 + i + 1 %></td>
-        <td class="name-cell"><a href="/admin/articles/<%= a.id %>"><%= a.title %></a></td>
+        <td class="name-cell">
+          <a href="/admin/articles/<%= a.id %>">
+            <% if (a.coverUrl) { %><img class="cover-thumb" src="<%= a.coverUrl %>" alt=""><% } %>
+            <span><%= a.title %></span>
+          </a>
+        </td>
         <td><%= a.categoryName || "—" %></td>
         <td><span class="badge st-<%= a.status %>"><%= statusLabel[a.status] %></span></td>
         <td><%= a.authorName || "—" %></td>

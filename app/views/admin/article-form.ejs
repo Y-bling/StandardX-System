@@ -1,40 +1,106 @@
 <%- include("layout") %>
+<% var f = (typeof formValues !== "undefined" && formValues) ? formValues : {}; %>
+<% var art = (typeof article !== "undefined" && article) ? article : null; %>
+<% var actionUrl = articleId ? "/admin/articles/" + articleId + "/update" : "/admin/articles"; %>
+<% var coverId = f.coverMediaId || null; %>
 
 <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
 
-<section class="panel">
-  <% if (article) { %>
-  <form method="post" action="/admin/articles/<%= article.id %>/update" class="admin-form">
-  <% } else { %>
-  <form method="post" action="/admin/articles" class="admin-form">
-  <% } %>
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <label>标题<input type="text" name="title" maxlength="200" value="<%= article ? article.title : "" %>" required></label>
-    <label>摘要<textarea name="summary" rows="2" maxlength="500"><%= article && article.summary ? article.summary : "" %></textarea></label>
-    <label>正文<textarea name="content" rows="16" required><%= article ? article.content : "" %></textarea></label>
-    <label>栏目
-      <select name="categoryId">
-        <option value="">未分类</option>
-        <% categories.forEach(function (c) { %>
-        <option value="<%= c.id %>" <%= article && article.categoryId === c.id ? "selected" : "" %>><%= c.name %></option>
-        <% }); %>
-      </select>
-    </label>
-    <div class="admin-actions">
-      <button type="submit">保存</button>
-      <a class="btn-secondary" href="/admin/articles">返回列表</a>
-    </div>
-  </form>
-</section>
+<form method="post" action="<%= actionUrl %>" class="editor-form" data-csrf="<%= csrf %>">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="coverMediaId" id="coverMediaId" value="<%= coverId === null ? "" : coverId %>">
+  <input type="hidden" name="contentFormat" value="html">
 
-<% if (article) { %>
+  <div class="editor-grid">
+    <section class="panel editor-canvas">
+      <input class="editor-title" type="text" name="title" maxlength="200" placeholder="在这里输入标题…" value="<%= f.title || "" %>" required>
+
+      <div class="editor-toolbar" role="toolbar" aria-label="正文格式工具栏">
+        <button type="button" data-cmd="bold" title="加粗"><b>B</b></button>
+        <button type="button" data-cmd="italic" title="斜体"><i>I</i></button>
+        <button type="button" data-cmd="underline" title="下划线"><u>U</u></button>
+        <button type="button" data-cmd="strikeThrough" title="删除线"><s>S</s></button>
+        <span class="tb-sep"></span>
+        <button type="button" data-cmd="formatBlock" data-value="h2" title="大标题">H2</button>
+        <button type="button" data-cmd="formatBlock" data-value="h3" title="小标题">H3</button>
+        <button type="button" data-cmd="formatBlock" data-value="p" title="正文段落">正文</button>
+        <button type="button" data-cmd="formatBlock" data-value="blockquote" title="引用">引用</button>
+        <span class="tb-sep"></span>
+        <button type="button" data-cmd="insertUnorderedList" title="无序列表">• 列表</button>
+        <button type="button" data-cmd="insertOrderedList" title="有序列表">1. 列表</button>
+        <span class="tb-sep"></span>
+        <button type="button" data-cmd="justifyLeft" title="左对齐">左对齐</button>
+        <button type="button" data-cmd="justifyCenter" title="居中对齐">居中</button>
+        <span class="tb-sep"></span>
+        <button type="button" data-action="link" title="插入链接">链接</button>
+        <button type="button" data-action="image" title="插入图片">图片</button>
+        <button type="button" data-cmd="insertHorizontalRule" title="插入分割线">分割线</button>
+        <span class="tb-sep"></span>
+        <button type="button" data-cmd="removeFormat" title="清除格式">清除格式</button>
+        <button type="button" data-cmd="undo" title="撤销">撤销</button>
+        <button type="button" data-cmd="redo" title="重做">重做</button>
+      </div>
+
+      <div class="editor-body" id="editorBody" contenteditable="true" data-placeholder="正文从这里开始…"></div>
+      <div class="editor-preview" id="editorPreview" hidden>
+        <p class="preview-title" id="previewTitle"><%= f.title || "（未命名）" %></p>
+        <div class="preview-body" id="previewBody"></div>
+      </div>
+
+      <div class="editor-foot">
+        <span class="editor-count muted" id="editorCount">0 字</span>
+        <span class="editor-spacer"></span>
+        <button type="button" class="btn-secondary" id="previewBtn">预览</button>
+        <button type="submit" class="btn-primary">保存</button>
+        <a class="btn-secondary" href="/admin/articles">返回列表</a>
+      </div>
+
+      <details class="editor-source-box">
+        <summary>HTML 源码（一般不需要直接改）</summary>
+        <textarea class="editor-source" id="contentField" name="content" maxlength="2000000"><%= f.content || "" %></textarea>
+      </details>
+    </section>
+
+    <aside class="editor-side">
+      <section class="panel">
+        <h2>封面图</h2>
+        <div class="cover-box">
+          <% if (coverId) { %><img id="coverImg" alt="封面预览" src="/media/<%= coverId %>"><% } else { %><img id="coverImg" alt="封面预览" hidden><% } %>
+          <p class="hint" id="coverHint"><%= coverId ? "已设置封面，重新上传会覆盖。" : "未设置封面，列表卡片与分享会显示默认图。" %></p>
+        </div>
+        <input type="file" id="coverInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        <button type="button" class="btn-secondary" id="coverBtn"><%= coverId ? "重新上传封面" : "上传封面" %></button>
+        <p class="hint">支持 PNG / JPEG / WebP / GIF，单张不超过 2MB。</p>
+      </section>
+
+      <section class="panel">
+        <h2>摘要</h2>
+        <textarea name="digest" id="digestField" rows="4" maxlength="300" placeholder="一句话概括这条内容，会显示在列表与分享卡片上"><%= f.digest || "" %></textarea>
+        <button type="button" class="btn-secondary" id="digestBtn">从正文提取</button>
+        <p class="hint">留空时保存会自动截取正文开头作为摘要。</p>
+      </section>
+
+      <section class="panel">
+        <h2>栏目</h2>
+        <select name="categoryId">
+          <option value="">未分类</option>
+          <% categories.forEach(function (c) { %>
+          <option value="<%= c.id %>" <%= f.categoryId === c.id ? "selected" : "" %>><%= c.name %></option>
+          <% }); %>
+        </select>
+      </section>
+    </aside>
+  </div>
+</form>
+
+<% if (art) { %>
 <section class="panel">
   <h2>状态与审核</h2>
-  <p class="admin-status">当前状态：<span class="badge st-<%= article.status %>"><%= statusLabel[article.status] %></span></p>
-  <% if (article.status === "draft" || article.status === "offline") { %>
+  <p class="admin-status">当前状态：<span class="badge st-<%= art.status %>"><%= statusLabel[art.status] %></span></p>
+  <% if (art.status === "draft" || art.status === "offline") { %>
   <div class="admin-actions">
     <% if (canSubmit) { %>
-    <form method="post" action="/admin/articles/<%= article.id %>/transition" class="inline-form">
+    <form method="post" action="/admin/articles/<%= art.id %>/transition" class="inline-form">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <input type="hidden" name="action" value="submit">
       <button type="submit" class="btn-secondary">提交审核</button>
@@ -42,8 +108,8 @@
     <% } %>
   </div>
   <% } %>
-  <% if (article.status === "pending" && canReview) { %>
-  <form method="post" action="/admin/articles/<%= article.id %>/transition" class="admin-form">
+  <% if (art.status === "pending" && canReview) { %>
+  <form method="post" action="/admin/articles/<%= art.id %>/transition" class="admin-form">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <label>审核意见<textarea name="comment" rows="2"></textarea></label>
     <div class="admin-actions">
@@ -52,8 +118,8 @@
     </div>
   </form>
   <% } %>
-  <% if (article.status === "published" && canOffline) { %>
-  <form method="post" action="/admin/articles/<%= article.id %>/transition" class="inline-form">
+  <% if (art.status === "published" && canOffline) { %>
+  <form method="post" action="/admin/articles/<%= art.id %>/transition" class="inline-form">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="hidden" name="action" value="offline">
     <button type="submit" class="btn-secondary">下线</button>

@@ -8,6 +8,7 @@ import { registerAdminPageRoutes } from './routes/admin-pages';
 import { registerApiRoutes } from './routes/api';
 import { registerAuthRoutes } from './routes/auth';
 import { registerContentRoutes } from './routes/content';
+import { registerMediaRoutes } from './routes/media';
 import { registerPageRoutes } from './routes/pages';
 
 export interface BuiltApp {
@@ -92,6 +93,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<BuiltAp
   await registerApiRoutes(app);
   await registerAuthRoutes(app);
   await registerContentRoutes(app);
+  await registerMediaRoutes(app);
   await registerAdminRoutes(app);
   await registerAdminPageRoutes(app);
   await registerPageRoutes(app);
