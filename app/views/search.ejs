@@ -17,50 +17,62 @@
   <aside class="side">
     <h2 class="side-title">筛选</h2>
 
-    <h3>状态</h3>
-    <ul class="facet-chips">
-      <li><a class="<%= query.status ? '' : 'on' %>" href="<%= buildUrl(base, params, { status: null, page: 1 }) %>">全部</a></li>
-      <% const STATUSES = ['现行', '已废止', '即将实施', '已修订', '仅公示', '未知', '待确认']; %>
-      <% for (const st of STATUSES) { const n = result.statusCounts[st] || 0; if (n === 0 && query.status !== st) continue; %>
-      <li><a class="<%= query.status === st ? 'on' : '' %>" href="<%= buildUrl(base, params, { status: st, page: 1 }) %>"><%= st %></a></li>
-      <% } %>
-    </ul>
+    <details class="facet" open>
+      <summary>状态</summary>
+      <ul class="facet-chips">
+        <li><a class="<%= query.status ? '' : 'on' %>" href="<%= buildUrl(base, params, { status: null, page: 1 }) %>">全部</a></li>
+        <% const STATUSES = ['现行', '已废止', '即将实施', '已修订', '仅公示', '未知', '待确认']; %>
+        <% for (const st of STATUSES) { const n = result.statusCounts[st] || 0; if (n === 0 && query.status !== st) continue; %>
+        <li><a class="<%= query.status === st ? 'on' : '' %>" href="<%= buildUrl(base, params, { status: st, page: 1 }) %>"><%= st %></a></li>
+        <% } %>
+      </ul>
+    </details>
 
-    <h3>专业领域</h3>
-    <ul class="facet-chips">
-      <li><a class="<%= query.domain ? '' : 'on' %>" href="<%= buildUrl(base, params, { domain: null, page: 1 }) %>">全部</a></li>
-      <% site.domains.forEach(function (d) { %>
-      <li><a class="<%= query.domain === d.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { domain: d.name, page: 1 }) %>"><%= d.name %></a></li>
-      <% }); %>
-    </ul>
+    <details class="facet" <%= query.domain ? 'open' : '' %>>
+      <summary>专业领域</summary>
+      <ul class="facet-chips">
+        <li><a class="<%= query.domain ? '' : 'on' %>" href="<%= buildUrl(base, params, { domain: null, page: 1 }) %>">全部</a></li>
+        <% site.domains.forEach(function (d) { %>
+        <li><a class="<%= query.domain === d.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { domain: d.name, page: 1 }) %>"><%= d.name %></a></li>
+        <% }); %>
+      </ul>
+    </details>
 
-    <h3>标准类别</h3>
-    <ul class="facet-chips">
-      <li><a class="<%= query.category ? '' : 'on' %>" href="<%= buildUrl(base, params, { category: null, page: 1 }) %>">全部</a></li>
-      <% site.categories.forEach(function (c) { %>
-      <li><a class="<%= query.category === c.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { category: c.name, page: 1 }) %>"><%= c.name %></a></li>
-      <% }); %>
-    </ul>
+    <details class="facet" <%= query.category ? 'open' : '' %>>
+      <summary>标准类别</summary>
+      <ul class="facet-chips">
+        <li><a class="<%= query.category ? '' : 'on' %>" href="<%= buildUrl(base, params, { category: null, page: 1 }) %>">全部</a></li>
+        <% site.categories.forEach(function (c) { %>
+        <li><a class="<%= query.category === c.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { category: c.name, page: 1 }) %>"><%= c.name %></a></li>
+        <% }); %>
+      </ul>
+    </details>
 
-    <h3>发布机构</h3>
-    <ul class="facet-chips">
-      <li><a class="<%= query.body ? '' : 'on' %>" href="<%= buildUrl(base, params, { body: null, page: 1 }) %>">全部</a></li>
-      <% site.bodies.forEach(function (b) { %>
-      <li><a class="<%= query.body === b.id ? 'on' : '' %>" href="<%= buildUrl(base, params, { body: b.id, page: 1 }) %>"><%= b.name %></a></li>
-      <% }); %>
-    </ul>
+    <details class="facet" <%= query.body ? 'open' : '' %>>
+      <summary>发布机构</summary>
+      <ul class="facet-chips">
+        <li><a class="<%= query.body ? '' : 'on' %>" href="<%= buildUrl(base, params, { body: null, page: 1 }) %>">全部</a></li>
+        <% site.bodies.forEach(function (b) { %>
+        <li><a class="<%= query.body === b.id ? 'on' : '' %>" href="<%= buildUrl(base, params, { body: b.id, page: 1 }) %>"><%= b.name %></a></li>
+        <% }); %>
+      </ul>
+    </details>
 
-    <h3>其他板块</h3>
-    <ul class="facet-chips">
-      <li><a href="/regulations">法规文件</a></li>
-    </ul>
+    <details class="facet" open>
+      <summary>其他板块</summary>
+      <ul class="facet-chips">
+        <li><a href="/regulations">法规文件</a></li>
+      </ul>
+    </details>
 
-    <h3>使用说明</h3>
-    <ul class="plain side-note">
-      <li>状态为「待确认」的记录，表示同一标准在不同来源批次中状态不一致。系统不做自动裁决，详情页会列出各来源的原始状态。</li>
-      <li>替代关系中标注「源数据未收录」的条目，表示被引用的旧标准不在当前数据源中。</li>
-      <li>本站不提供标准全文下载，只提供编号、名称、状态、日期与替代关系等元信息。</li>
-    </ul>
+    <details class="facet">
+      <summary>使用说明</summary>
+      <ul class="plain side-note">
+        <li>状态为「待确认」的记录，表示同一标准在不同来源批次中状态不一致。系统不做自动裁决，详情页会列出各来源的原始状态。</li>
+        <li>替代关系中标注「源数据未收录」的条目，表示被引用的旧标准不在当前数据源中。</li>
+        <li>本站不提供标准全文下载，只提供编号、名称、状态、日期与替代关系等元信息。</li>
+      </ul>
+    </details>
   </aside>
 
   <div class="main">

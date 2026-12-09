@@ -176,9 +176,44 @@ main.wrap { padding-top: 24px; padding-bottom: 40px; flex: 1 0 auto; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 16px 16px 18px;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .side h3 { margin: 16px 0 8px; }
 .side h3:first-of-type { margin-top: 12px; }
+
+/* 筛选分组：可折叠。默认收起，只展开「状态」「其他板块」与当前已选中的维度，
+   避免 90 个筛选项把侧栏撑到几千像素、用户要翻很久才能找到条件。 */
+.facet { border-top: 1px solid var(--line); }
+.facet:first-of-type { border-top: none; }
+.facet > summary {
+  cursor: pointer;
+  padding: 10px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+.facet > summary::-webkit-details-marker { display: none; }
+.facet > summary::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 5px solid var(--muted);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.15s ease;
+}
+.facet[open] > summary::before { transform: rotate(90deg); }
+.facet > summary:hover { color: var(--brand); }
+.facet > .facet-chips { padding-bottom: 10px; }
+.facet > .side-note { padding: 0 0 12px 16px; }
 /* 筛选项：横向 chip 按钮，空间不够自动换行 */
 .facet-chips {
   list-style: none;
@@ -385,7 +420,13 @@ main.wrap { padding-top: 24px; padding-bottom: 40px; flex: 1 0 auto; }
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; }
   /* 窄屏下结果优先，筛选栏排到后面，避免首屏被筛选项占满 */
-  .side { order: 2; }
+  .side {
+    order: 2;
+    /* 单列布局下取消吸顶与内部滚动，否则侧栏会脱离文档流 */
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+  }
   .main { order: 1; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .rel-grid { grid-template-columns: 1fr; }

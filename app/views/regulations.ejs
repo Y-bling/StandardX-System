@@ -16,27 +16,33 @@
   <aside class="side">
     <h2 class="side-title">筛选</h2>
 
-    <h3>文件类别</h3>
-    <ul class="facet-chips">
-      <li><a class="<%= query.domain ? '' : 'on' %>" href="<%= buildUrl(base, params, { domain: null, page: 1 }) %>">全部</a></li>
-      <% site.regulationDomains.forEach(function (d) { %>
-      <li><a class="<%= query.domain === d.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { domain: d.name, page: 1 }) %>"><%= d.name %></a></li>
-      <% }); %>
-    </ul>
+    <details class="facet" open>
+      <summary>文件类别</summary>
+      <ul class="facet-chips">
+        <li><a class="<%= query.domain ? '' : 'on' %>" href="<%= buildUrl(base, params, { domain: null, page: 1 }) %>">全部</a></li>
+        <% site.regulationDomains.forEach(function (d) { %>
+        <li><a class="<%= query.domain === d.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { domain: d.name, page: 1 }) %>"><%= d.name %></a></li>
+        <% }); %>
+      </ul>
+    </details>
 
-    <h3>状态</h3>
-    <ul class="facet-chips">
-      <li><a class="<%= query.status ? '' : 'on' %>" href="<%= buildUrl(base, params, { status: null, page: 1 }) %>">全部</a></li>
-      <% const STATUSES = ['现行', '已废止', '即将实施', '已修订', '仅公示', '未知', '待确认']; %>
-      <% for (const st of STATUSES) { const n = result.statusCounts[st] || 0; if (n === 0 && query.status !== st) continue; %>
-      <li><a class="<%= query.status === st ? 'on' : '' %>" href="<%= buildUrl(base, params, { status: st, page: 1 }) %>"><%= st %></a></li>
-      <% } %>
-    </ul>
+    <details class="facet" open>
+      <summary>状态</summary>
+      <ul class="facet-chips">
+        <li><a class="<%= query.status ? '' : 'on' %>" href="<%= buildUrl(base, params, { status: null, page: 1 }) %>">全部</a></li>
+        <% const STATUSES = ['现行', '已废止', '即将实施', '已修订', '仅公示', '未知', '待确认']; %>
+        <% for (const st of STATUSES) { const n = result.statusCounts[st] || 0; if (n === 0 && query.status !== st) continue; %>
+        <li><a class="<%= query.status === st ? 'on' : '' %>" href="<%= buildUrl(base, params, { status: st, page: 1 }) %>"><%= st %></a></li>
+        <% } %>
+      </ul>
+    </details>
 
-    <h3>其他板块</h3>
-    <ul class="facet-chips">
-      <li><a href="/search">技术标准</a></li>
-    </ul>
+    <details class="facet" open>
+      <summary>其他板块</summary>
+      <ul class="facet-chips">
+        <li><a href="/search">技术标准</a></li>
+      </ul>
+    </details>
   </aside>
 
   <div class="main">

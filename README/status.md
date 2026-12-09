@@ -1,7 +1,7 @@
 # 全局进度看板
 
 > 每次会话结束前必须更新本文件。缺失更新即视为该会话未完成。
-> 最后更新：2026-12-09 21:45 (GMT+8) ｜ 更新者：MCode (mavis)
+> 最后更新：2026-12-09 22:05 (GMT+8) ｜ 更新者：MCode (mavis)
 
 ---
 
@@ -45,6 +45,7 @@
 - [x] 首页在「检索」submit 旁新增「筛选」按钮，精确跳转到 `/search?q=`
 - [x] **筛选区改为横向 chip 按钮**：状态 / 专业领域 / 标准类别 / 发布机构 / 其他板块（法规文件入口）/ 使用说明 六组，每组下横向排列、空间不够自动换行
 - [x] **取消筛选项右侧的计数**；发布机构由 select 下拉改为 chip 按钮；法规板块页筛选区同步改造
+- [x] **筛选区按维度折叠 + 侧栏吸顶内部滚动**（ADR-030）：chip 化后实测侧栏高达 3,093px，「翻很久」的问题没解决；改为六个 `<details>` 分组（默认只展开「状态」「其他板块」，已选维度自动展开）+ 侧栏 `sticky` + `max-height: calc(100vh - 32px)` + 内部滚动。实测侧栏 **3,093px → 489px**，展开「专业领域」为 688px（内部滚动承接）；窄屏 ≤860px 取消吸顶、筛选栏仍排结果之后
 
 **B. 替代关系方向修正（真实数据 bug）**
 
@@ -73,13 +74,13 @@
 
 - [x] **多级替代链详情页 500**（如 `/standards/8729`）：根因是 EJS 的 `include` 路径**相对当前模板所在目录**解析，`views/partials/chain.ejs` 里的 `include('partials/chain')` 被解析成 `views/partials/partials/chain.ejs`（不存在）。链深 1 正常、链深 ≥ 2 必崩
 - [x] 修复：`chain.ejs` 内部改用 `include('chain')`；补回归测试「多级替代链的详情页正常渲染」（递归 CTE 找链深 ≥ 2 的标准，断言 200 且渲染出两层以上 `.chain` 容器）
-- [x] `APP_VERSION` 0.1.5 → **0.1.6**（`.env.example` 同步）
+- [x] `APP_VERSION` 0.1.5 → **0.1.7**（`.env.example` 同步）
 
 **F. 测试与验证**
 
-- [x] 容器内 `npm run typecheck` 通过；`npm test` **83 项全部通过**（新增 1 项：多级替代链详情页渲染）
+- [x] 容器内 `npm run typecheck` 通过；`npm test` **85 项全部通过**（新增 3 项：多级替代链详情页渲染、筛选区按维度折叠且默认只展开 2 个、已选维度自动展开）
 - [x] 浏览器实测：筛选区 chip 布局（5 组、90 个 chip、0 个计数）、导航仅「规范查询」、详情页两级链正确缩进、控制台 **0 条 warn/error**
-- [x] 新增 ADR：**ADR-026**（替代关系方向按年份判定）、**ADR-027**（二元组 + GIN 替代 zhparser 镜像）、**ADR-028**（溯源链用服务端递归 CTE，不引入图表库）、**ADR-029**（EJS 嵌套 include 用相对当前模板目录的路径）
+- [x] 新增 ADR：**ADR-026**（替代关系方向按年份判定）、**ADR-027**（二元组 + GIN 替代 zhparser 镜像）、**ADR-028**（溯源链用服务端递归 CTE，不引入图表库）、**ADR-029**（EJS 嵌套 include 用相对当前模板目录的路径）、**ADR-030**（筛选区按维度折叠 + 侧栏吸顶内部滚动）
 
 ### 阶段 2 实测记录（累计）
 
@@ -88,7 +89,8 @@
 | 路由探测 | `/` `/search` `/standards/1` `/standards/8729` `/regulations` `/api/v1/*` 全部 200；`/nope` 404 |
 | 检索性能 | `EXPLAIN ANALYZE`：关键词检索命中 `idx_standards_name_trgm` / `idx_standards_code_trgm`，**2.27 ms**；领域+状态筛选 **0.95 ms**；二元组近似召回 **0.6 ms**（GIN 索引） |
 | 页面响应 | 首页 9ms、检索 25ms、详情 13ms、法规 17ms、联想 3ms（应用日志） |
-| 浏览器核验 | 内置浏览器实测首页 / 检索 / 详情（含多级链）/ 法规板块，渲染正常、控制台 **0 条 warn/error**；桌面 1280px 与窄屏 639px 均已视觉核验 |
+| 浏览器核验 | 内置浏览器实测首页 / 检索 / 详情（含多级链）/ 法规板块，渲染正常、控制台 **0 条 warn/error**；桌面 1280px 与窄屏 639px 均已视觉核验；侧栏高度实测 489px（展开专业领域 688px），窄屏下 `position: static`、结果优先 |
+| 方向规则复核 | 全量 5,315 条已解析关系按标准号尾部年份复核：`replaces` 中目标年份不早于本标准的 **0 条**，`replaced_by` 中目标年份不晚于本标准的 **0 条**；另有 31 条无年份标准号按 ADR-026 不判定 |
 | 生产镜像 | `docker build --target runtime` 通过；实际启动容器验证 `/healthz` 200（env=production）、详情页渲染、API 正常。**已修复 runtime 阶段漏 COPY `views/` 的问题**（否则上线后所有页面 500） |
 | 生产命令 | 用生产镜像实测 `node dist/db/migrate.js`（幂等跳过已执行迁移）与 `node dist/import/cli.js`，**结果口径与开发态完全一致** |
 | 生产覆盖配置 | `docker compose -f docker-compose.yml -f docker-compose.prod.yml config` 校验通过：app `target: runtime`、`NODE_ENV=production`、只挂 `./data:/data:ro` |
@@ -135,7 +137,7 @@
 |---|---|
 | `README/README.md` | 协作协议（AI 必读） |
 | `README/status.md` | 本文件 |
-| `README/decisions.md` | ADR 决策记录（ADR-001 ~ ADR-029） |
+| `README/decisions.md` | ADR 决策记录（ADR-001 ~ ADR-030） |
 | `README/handoff.json` | 交接协议（切换 AI 时生成，当前不存在） |
 | `docs/架构设计-v1.md` | 架构设计与承载能力评估（已按 ADR-018/022/023 加注修订） |
 | `docker-compose.yml` | 四容器编排，本地与服务器共用（app 指向 **dev** 目标） |
@@ -148,7 +150,7 @@
 | `app/views/` | EJS 模板（partials / index / search / regulations / detail / error） |
 | `app/public/static/app.css` | 站点样式（改动须同时提升 `APP_VERSION`） |
 | `app/migrations/` | `001_standards.sql` / `002_core.sql` / **`003_search_bigrams.sql`** |
-| `app/tests/` | normalize / import-counts / present / repo-db / pages（共 83 项） |
+| `app/tests/` | normalize / import-counts / present / repo-db / pages（共 85 项） |
 | `scripts/dedup_standards.py` | Excel 离线复核工具（**不是导入路径**） |
 | `data/规范标准汇总总表_原始.xlsx` | 原始数据源（只读，容器内挂载为 `/data`） |
 | `规范标准汇总总表_去重版.xlsx` | 阶段 0 去重副本（仅供人工比对） |
@@ -159,7 +161,7 @@
 
 详见 `README/decisions.md`：
 
-ADR-001 单体架构 ｜ ADR-002 PostgreSQL 一库多用 ｜ ADR-003 CDN 必选 ｜ ADR-004 不提供全文 ｜ ADR-005 账号密码注册 ｜ ADR-006 一期取消变更提醒 ｜ ADR-007 法规文件独立板块 ｜ ADR-008 私有字段不入库 ｜ ADR-009 组合唯一键 ｜ ADR-010 状态冲突不裁决（约束由 ADR-018 修订） ｜ ADR-011 Node.js+TS ｜ ADR-012 Excel 样式容错（由 ADR-019 修订） ｜ ADR-013 去重不剥离版本后缀 ｜ ADR-014 状态归一化 ｜ ADR-015 机构归一化 ｜ ADR-016 协作协议与 Git ｜ ADR-017 全流程 Docker 化 ｜ ADR-018 主表一条 + 溯源表全保留 ｜ ADR-019 xlsx@0.18.5 解析器选型 ｜ ADR-020 标准号正则允许数字前缀 ｜ ADR-021 不引入 ORM + CommonJS ｜ ADR-022 Fastify SSR + EJS（不引入 Nuxt/Next） ｜ ADR-023 检索用 pg_trgm + 子串匹配（已由 ADR-027 补充） ｜ ADR-024 静态资源 nginx 直出 + 版本参数 ｜ ADR-025 生产部署必须叠加 docker-compose.prod.yml ｜ **ADR-026 替代关系方向按发布年份判定** ｜ **ADR-027 中文召回用二元组 + GIN 索引，不自建 zhparser 镜像** ｜ **ADR-028 溯源链用服务端递归 CTE，不引入图表库** ｜ **ADR-029 EJS 嵌套 include 用相对当前模板目录的路径**
+ADR-001 单体架构 ｜ ADR-002 PostgreSQL 一库多用 ｜ ADR-003 CDN 必选 ｜ ADR-004 不提供全文 ｜ ADR-005 账号密码注册 ｜ ADR-006 一期取消变更提醒 ｜ ADR-007 法规文件独立板块 ｜ ADR-008 私有字段不入库 ｜ ADR-009 组合唯一键 ｜ ADR-010 状态冲突不裁决（约束由 ADR-018 修订） ｜ ADR-011 Node.js+TS ｜ ADR-012 Excel 样式容错（由 ADR-019 修订） ｜ ADR-013 去重不剥离版本后缀 ｜ ADR-014 状态归一化 ｜ ADR-015 机构归一化 ｜ ADR-016 协作协议与 Git ｜ ADR-017 全流程 Docker 化 ｜ ADR-018 主表一条 + 溯源表全保留 ｜ ADR-019 xlsx@0.18.5 解析器选型 ｜ ADR-020 标准号正则允许数字前缀 ｜ ADR-021 不引入 ORM + CommonJS ｜ ADR-022 Fastify SSR + EJS（不引入 Nuxt/Next） ｜ ADR-023 检索用 pg_trgm + 子串匹配（已由 ADR-027 补充） ｜ ADR-024 静态资源 nginx 直出 + 版本参数 ｜ ADR-025 生产部署必须叠加 docker-compose.prod.yml ｜ **ADR-026 替代关系方向按发布年份判定** ｜ **ADR-027 中文召回用二元组 + GIN 索引，不自建 zhparser 镜像** ｜ **ADR-028 溯源链用服务端递归 CTE，不引入图表库** ｜ **ADR-029 EJS 嵌套 include 用相对当前模板目录的路径** ｜ **ADR-030 筛选区按维度折叠 + 侧栏吸顶内部滚动**
 
 ---
 
