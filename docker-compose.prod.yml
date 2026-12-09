@@ -1,0 +1,18 @@
+# 生产覆盖配置：与 docker-compose.yml 叠加使用
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# 为什么需要它：基础 compose 的 app 服务指向 Dockerfile 的 dev 目标（tsx watch + 源码 bind mount），
+# 直接拿到服务器上会跑成开发模式。生产必须用 runtime 目标：编译产物 + 精简依赖 + 非 root 用户。
+# 本地与服务器共用同一份基础配置，差异只在这个覆盖文件里（ADR-017 / ADR-022）。
+
+services:
+  app:
+    build:
+      context: ./app
+      target: runtime
+    environment:
+      NODE_ENV: production
+    # 去掉源码与 node_modules 挂载，只保留导入所需的只读数据目录
+    volumes: !override
+      - ./data:/data:ro

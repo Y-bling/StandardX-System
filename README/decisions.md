@@ -284,6 +284,25 @@
 
 ---
 
+## ADR-025 生产部署必须叠加 docker-compose.prod.yml
+
+- **背景**：基础 `docker-compose.yml` 的 app 服务指向 Dockerfile 的 **dev** 目标（`tsx watch` + 源码 bind mount + `node_modules` 命名卷），这是为了让本地改代码即时生效。若直接把这份文件搬到服务器执行 `docker compose up -d`，线上跑的会是开发模式：占用高、依赖 tsx、源码可写、进程以 root 运行。
+- **决策**：新增 `docker-compose.prod.yml` 作为覆盖配置，app 改用 `runtime` 目标（编译产物 + `npm prune --omit=dev` 后的精简依赖 + 非 root 用户），只保留 `./data:/data:ro` 挂载，并强制 `NODE_ENV=production`。**上线命令固定为**：
+  ```
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T app npm run migrate:prod
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T app npm run import:standards:prod
+  ```
+- **理由**：本地与服务器共用同一份基础配置（ADR-017），差异必须显式且只在一个文件里；`runtime` 镜像已实测可连库、渲染页面、跑迁移与导入。生产命令走编译产物（`dist/`），不依赖已被 prune 掉的 tsx。
+- **被否方案**：
+  - ~~直接在基础 compose 里把 target 改成 runtime~~ —— 本地开发会失去热重载
+  - ~~维护两套完全独立的 compose 文件~~ —— 服务定义会漂移，违背 ADR-017 的"同一套镜像"
+  - ~~生产也用 tsx 跑源码~~ —— 多带一整套 devDependencies，内存与启动时间都更差
+- **约束**：**不得**在服务器上只执行 `docker compose up -d`；`migrate:prod` / `import:standards:prod` 是生产唯一入口，不要用 `migrate` / `import:standards`（后者依赖 tsx）。
+- **影响**：生产镜像与命令均已实测（batchId 3 导入结果与开发态口径完全一致）。上线时只需在服务器上按上面三条命令执行。
+
+---
+
 ## ADR 模板（复制此段追加到文末）
 
 ```markdown

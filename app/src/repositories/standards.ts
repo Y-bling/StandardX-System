@@ -452,8 +452,10 @@ export async function getMeta(): Promise<MetaInfo> {
        LIMIT 60`,
     ),
     pool.query(
-      `SELECT count(DISTINCT issuing_body_id)::int AS n
-       FROM standard_issuing_bodies`,
+      `SELECT count(DISTINCT sib.issuing_body_id)::int AS n
+       FROM standard_issuing_bodies sib
+       JOIN standards s ON s.id = sib.standard_id
+       WHERE s.record_type = 'standard'`,
     ),
     pool.query(
       `SELECT domain AS name, count(*)::int AS n FROM standards
