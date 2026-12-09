@@ -52,6 +52,24 @@ describe('页面与接口冒烟', () => {
     expect(String(res.headers['cache-control'])).toContain('s-maxage=300');
   });
 
+  it('导航栏只保留规范查询', async () => {
+    if (!ready || !built) return;
+    const res = await built.app.inject({ method: 'GET', url: '/' });
+    const nav = res.body.match(/<nav class="site-nav">[\s\S]*?<\/nav>/)?.[0] ?? '';
+    expect(nav).toContain('规范查询');
+    expect(nav).not.toContain('法规文件');
+  });
+
+  it('首页在检索旁提供筛选入口，并移除原三个面板', async () => {
+    if (!ready || !built) return;
+    const res = await built.app.inject({ method: 'GET', url: '/' });
+    expect(res.body).toContain('href="/search?q="');
+    expect(res.body).toContain('>筛选</a>');
+    expect(res.body).not.toContain('按专业领域');
+    expect(res.body).not.toContain('按发布机构');
+    expect(res.body).not.toContain('使用说明');
+  });
+
   it('检索页渲染结果与筛选栏', async () => {
     if (!ready || !built) return;
     const res = await built.app.inject({
@@ -62,6 +80,28 @@ describe('页面与接口冒烟', () => {
     expect(res.body).toContain('火力发电厂');
     expect(res.body).toContain('专业领域');
     expect(String(res.headers['cache-control'])).toContain('s-maxage=60');
+  });
+
+  it('筛选区整合了专业领域、发布机构、法规入口与使用说明', async () => {
+    if (!ready || !built) return;
+    const res = await built.app.inject({ method: 'GET', url: '/search?q=' });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('side-title">筛选');
+    expect(res.body).toContain('专业领域');
+    expect(res.body).toContain('标准类别');
+    expect(res.body).toContain('发布机构');
+    expect(res.body).toContain('使用说明');
+    expect(res.body).toContain('href="/regulations"');
+    // 专业领域展示全部（不再截断前 16 项），第 20 项也应出现
+    expect(res.body).toContain('地基基础');
+  });
+
+  it('法规板块的筛选区可回到技术标准', async () => {
+    if (!ready || !built) return;
+    const res = await built.app.inject({ method: 'GET', url: '/regulations' });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('side-title">筛选');
+    expect(res.body).toContain('href="/search"');
   });
 
   it('详情页渲染基本信息与来源明细', async () => {

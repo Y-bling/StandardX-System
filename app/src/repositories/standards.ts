@@ -425,9 +425,9 @@ export async function getMeta(): Promise<MetaInfo> {
       `SELECT
          count(*) FILTER (WHERE record_type = 'standard')::int   AS standards,
          count(*) FILTER (WHERE record_type = 'regulation')::int AS regulations,
-         count(*) FILTER (WHERE status = '现行')::int            AS current,
-         count(*) FILTER (WHERE status = '已废止')::int          AS abolished,
-         count(*) FILTER (WHERE status = '即将实施')::int        AS upcoming,
+         count(*) FILTER (WHERE record_type = 'standard' AND status = '现行')::int    AS current,
+         count(*) FILTER (WHERE record_type = 'standard' AND status = '已废止')::int  AS abolished,
+         count(*) FILTER (WHERE record_type = 'standard' AND status = '即将实施')::int AS upcoming,
          count(*) FILTER (WHERE conflict_pending)::int           AS conflicts
        FROM standards`,
     ),

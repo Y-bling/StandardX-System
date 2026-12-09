@@ -1,7 +1,7 @@
 # 全局进度看板
 
 > 每次会话结束前必须更新本文件。缺失更新即视为该会话未完成。
-> 最后更新：2026-12-09 20:31 (GMT+8) ｜ 更新者：MCode (mavis)
+> 最后更新：2026-12-09 20:52 (GMT+8) ｜ 更新者：MCode (mavis)
 
 ---
 
@@ -47,11 +47,12 @@
 - [x] 静态样式 `app/public/static/app.css`，nginx `/static/` 直出 + `APP_VERSION` 版本参数 + `immutable` 长缓存（ADR-024）
 - [x] 页面缓存头：首页与详情 `s-maxage=300`、列表 `s-maxage=60`、错误页 `no-store`
 - [x] 窄屏优化：结果优先于筛选栏；`.rel-grid` / 统计卡片自适应
+- [x] **信息架构调整（2026-12-09 用户要求）**：站点导航只保留「规范查询」；原「法规文件」导航项与首页「按专业领域 / 按发布机构 / 使用说明」三个面板全部并入检索页的**筛选区**；首页检索按钮旁新增「筛选」入口，精确跳转到 `/search?q=`，筛选区含 状态 / 专业领域（全部 30 项，不再截断）/ 标准类别（全部 26 项）/ 发布机构 / 其他板块（法规文件入口）/ 使用说明 六组
 - [x] 新增测试 `tests/present.test.ts`（9 项）、`tests/repo-db.test.ts`（8 项，含冲突组 7 组 19 行、未解析关系、排序、meta 口径）、`tests/pages.test.ts`（10 项，用 `app.inject()` 打真实路由与模板，防止模板改动只在浏览器里暴露）
 - [x] 拆分 `app/src/app.ts` 的 `buildApp()`，让测试能直接注入请求；`index.ts` 只负责监听与优雅退出
 - [x] 新增生产覆盖配置 `docker-compose.prod.yml`（app 改用 `runtime` 目标、去掉源码与 `node_modules` 挂载）
 - [x] 新增生产命令 `migrate:prod` / `import:standards:prod`（跑编译产物，不依赖 tsx）
-- [x] 容器内 `npm run typecheck` 通过；`npm test` **60 项全部通过**
+- [x] 容器内 `npm run typecheck` 通过；`npm test` **64 项全部通过**（新增 4 项：导航只剩规范查询、首页筛选入口与面板移除、筛选区六组整合、法规页可回技术标准）
 
 ### 阶段 2 实测记录
 
@@ -60,7 +61,7 @@
 | 路由探测 | `/` `/search` `/standards/1` `/regulations` `/api/v1/*` 全部 200；`/nope` 404 |
 | 检索性能 | `EXPLAIN ANALYZE`：关键词检索命中 `idx_standards_name_trgm` / `idx_standards_code_trgm`，**2.27 ms**；领域+状态筛选 **0.95 ms** |
 | 页面响应 | 首页 9ms、检索 25ms、详情 13ms、法规 17ms、联想 3ms（应用日志） |
-| 浏览器核验 | 内置浏览器实测首页 / 检索 / 冲突组详情 / 法规板块，渲染正常、控制台 **0 条 warn/error** |
+| 浏览器核验 | 内置浏览器实测首页 / 检索 / 冲突组详情 / 法规板块，渲染正常、控制台 **0 条 warn/error**；**桌面 1280px 与窄屏 639px 两种宽度均已视觉核验** |
 | 生产镜像 | `docker build --target runtime` 通过；实际启动容器验证 `/healthz` 200（env=production）、详情页渲染、API 正常。**已修复 runtime 阶段漏 COPY `views/` 的问题**（否则上线后所有页面 500） |
 | 生产命令 | 用生产镜像实测 `node dist/db/migrate.js`（幂等跳过已执行迁移）与 `node dist/import/cli.js`（batchId 3，4,176ms），**结果口径与开发态完全一致**：23,244 / 24,374 / 1,130 / 763 / 7 组 19 行 / 52 / 6,601 / 158 / 61 / 254 |
 | 生产覆盖配置 | `docker compose -f docker-compose.yml -f docker-compose.prod.yml config` 校验通过：app `target: runtime`、`NODE_ENV=production`、只挂 `./data:/data:ro` |
@@ -77,7 +78,7 @@
 | 3 | **变更历史无数据**：详情页已实现展示，但导入管线是全量重载，**未写入 `standard_change_events`** | ADR-006 要求变更事件可追溯；增量导入（阶段 3）时补 | 阶段 3 |
 | 4 | **Redis 尚未用于缓存**：站点字典与统计用进程内 60 秒缓存 | 多实例部署时会失效；当前单实例无影响 | 阶段 3 / 5 |
 | 5 | **未部署到服务器**：本次只在本地 Docker 跑通；无服务器访问权限 | 上线属阶段 5（CDN、HTTPS、备案、监控、备份）。生产镜像与生产命令已实测，只差在服务器上执行 | 用户 |
-| 6 | **桌面宽度布局未做视觉核验**：内置浏览器面板宽 639px，只验证了窄屏分支；桌面双栏布局仅按 CSS 推断 | 建议在桌面浏览器打开确认一次 | 用户 |
+| 6 | ~~桌面宽度布局未做视觉核验~~ → **已核验**（2026-12-09）：用 1280px 宽度验证页实测首页与检索页，双栏筛选区、来源明细宽表、统计卡片五列排布均正常 | 无 | 已解决 |
 | 7 | **依赖安全告警**：生产依赖 `npm audit --omit=dev` 报 2 条 high（`xlsx@0.18.5` 无补丁；`zod@3.x` 需升 4.6.7，破坏性）；含开发依赖共 8 条（3 moderate / 3 high / 2 critical，均在 vitest / tsx 链路）。生产依赖当前不可利用。**2026-12-09 用户决定：zod 暂不升级** | 用户上传 Excel 之前必须换解析器 | 已决策 |
 | 8 | 密码找回机制未定（无邮箱 / 手机号） | 阻塞阶段 3 注册模块 | 用户 |
 | 9 | 团队规模、编辑 / 审核员人数、是否需要栏目级数据权限 | 决定 RBAC 深度 | 用户 |

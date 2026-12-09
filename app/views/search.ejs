@@ -12,6 +12,8 @@
 
 <div class="layout">
   <aside class="side">
+    <h2 class="side-title">筛选</h2>
+
     <h3>状态</h3>
     <ul class="facet">
       <li><a class="<%= query.status ? '' : 'on' %>" href="<%= buildUrl(base, params, { status: null, page: 1 }) %>">全部</a></li>
@@ -24,7 +26,7 @@
     <h3>专业领域</h3>
     <ul class="facet">
       <li><a class="<%= query.domain ? '' : 'on' %>" href="<%= buildUrl(base, params, { domain: null, page: 1 }) %>">全部</a></li>
-      <% site.domains.slice(0, 16).forEach(function (d) { %>
+      <% site.domains.forEach(function (d) { %>
       <li><a class="<%= query.domain === d.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { domain: d.name, page: 1 }) %>"><%= d.name %><span><%= d.count %></span></a></li>
       <% }); %>
     </ul>
@@ -32,7 +34,7 @@
     <h3>标准类别</h3>
     <ul class="facet">
       <li><a class="<%= query.category ? '' : 'on' %>" href="<%= buildUrl(base, params, { category: null, page: 1 }) %>">全部</a></li>
-      <% site.categories.slice(0, 16).forEach(function (c) { %>
+      <% site.categories.forEach(function (c) { %>
       <li><a class="<%= query.category === c.name ? 'on' : '' %>" href="<%= buildUrl(base, params, { category: c.name, page: 1 }) %>"><%= c.name %><span><%= c.count %></span></a></li>
       <% }); %>
     </ul>
@@ -49,8 +51,20 @@
         <option value="<%= b.id %>" <%= query.body === b.id ? 'selected' : '' %>><%= b.name %>（<%= b.count %>）</option>
         <% }); %>
       </select>
-      <button type="submit">筛选</button>
+      <button type="submit">应用</button>
     </form>
+
+    <h3>其他板块</h3>
+    <ul class="facet">
+      <li><a href="/regulations">法规文件<span><%= site.counts.regulations %></span></a></li>
+    </ul>
+
+    <h3>使用说明</h3>
+    <ul class="plain side-note">
+      <li>状态为「待确认」的记录，表示同一标准在不同来源批次中状态不一致。系统不做自动裁决，详情页会列出各来源的原始状态。</li>
+      <li>替代关系中标注「源数据未收录」的条目，表示被引用的旧标准不在当前数据源中。</li>
+      <li>本站不提供标准全文下载，只提供编号、名称、状态、日期与替代关系等元信息。</li>
+    </ul>
   </aside>
 
   <div class="main">
